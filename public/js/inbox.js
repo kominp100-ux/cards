@@ -34,7 +34,7 @@ export async function startInbox(app) {
       return li;
     }));
   }
-  const badge = () => { const n = items.filter((x) => x.fresh).length; document.title = (n ? `(${n}) ` : '') + '카드뉴스 실험실'; };
+  const badge = () => { const n = items.filter((x) => x.fresh).length; document.title = (n ? `(${n}) ` : '') + '카드뉴스 생성기'; };
 
   function settings() {
     const s = read();

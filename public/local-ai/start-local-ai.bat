@@ -1,5 +1,5 @@
 @echo off
-rem 카드뉴스 실험실 - 로컬 AI 켜기
+rem 카드뉴스 생성기 - 로컬 AI 켜기
 rem 하는 일: 이 PC의 ComfyUI를 찾아서, 아래 사이트 하나만 접속할 수 있게 켭니다.
 rem 이 PC 안에서만(127.0.0.1) 열리고, 창을 닫으면 꺼집니다. 설치된 ComfyUI 설정은 바꾸지 않습니다.
 set "SITE=http://localhost:8787"
