@@ -27,16 +27,18 @@ export const topicOf = (text) => {
 // 검색: 띄어쓰기를 무시하고 찾고, 없으면 같은 뜻의 말과 비슷한 글자로 찾는다
 const SAME = [['운동화', '러닝화', '스니커즈'], ['핸드폰', '휴대폰', '스마트폰'], ['카페', '커피숍', '커피'], ['치킨', '통닭'], ['버거', '햄버거'], ['에어팟', '이어폰'], ['랩탑', '노트북'], ['청소기', '로봇청소기'], ['화장품', '스킨케어', '코스메틱'], ['강아지', '반려견', '애견'], ['고양이', '반려묘'], ['아기', '유아', '신생아', '육아'], ['게임', '겜'], ['티비', 'tv', '텔레비전'], ['에이아이', 'ai', '인공지능'], ['호텔', '숙박', '숙소'], ['가방', '백팩', '명품백', '캐리어']];
 const flat = (s) => s.toLowerCase().replace(/[^0-9a-z가-힣]/g, ''), pairs = (s) => new Set([...s].slice(1).map((c, i) => s[i] + c));
+const IN_FIELD = 20; // 소재가 아니라 분야 이름에만 맞은 것
 export function match(query, list) {
   const q = flat(query), words = query.toLowerCase().split(/\s+/).map(flat).filter((w) => w && !/^(추천|순위|브랜드|인기|좋은|제일|해줘|알려줘)$/.test(w)); if (!q) return { hits: [], close: false };
   const alike = (w) => SAME.find((g) => g.includes(w)) || [], score = (x) => {
-    const t = flat(x.text), name = flat(x.fieldName), topic = flat(x.topic); if (topic === q) return 200; if (x.fieldName.split(', ').includes(query.trim())) return 160; if (t.includes(q)) return 150 - topic.length;
-    if (words.length && words.every((w) => t.includes(w))) return 120 - topic.length; if (words.length && words.every((w) => t.includes(w) || alike(w).some((s) => t.includes(s)))) return 80 - topic.length / 2; return q.length > 1 && name.includes(q) ? 40 : 0; };
+    const t = flat(x.text), name = flat(x.fieldName), topic = flat(x.topic); if (topic === q) return 200; if (t.includes(q)) return 150 - topic.length;
+    if (words.length && words.every((w) => t.includes(w))) return 120 - topic.length; if (words.length && words.every((w) => t.includes(w) || alike(w).some((s) => t.includes(s)))) return 80 - topic.length / 2; return x.fieldName.split(', ').includes(query.trim()) ? IN_FIELD : q.length > 1 && name.includes(q) ? IN_FIELD - 1 : 0; };
   let hits = list.map((x) => ({ x, s: score(x) })).filter((h) => h.s > 0), close = false;
   // 딱 맞는 것이 없으면 낱말 하나라도 맞는 것, 그다음은 글자가 비슷한 것
   if (!hits.length && words.length > 1) { close = true; hits = list.map((x) => ({ x, s: words.filter((w) => w.length > 1 && [w, ...alike(w)].some((s) => flat(x.text).includes(s))).length })).filter((h) => h.s); }
   if (!hits.length && q.length > 1) { close = true; const p = pairs(q); hits = list.map((x) => { const t = pairs(flat(x.topic)); return { x, s: [...p].filter((g) => t.has(g)).length / p.size }; }).filter((h) => h.s > .5); }
-  return { hits: hits.sort((a, b) => b.s - a.s || b.x.pop - a.x.pop).slice(0, 8).map((h) => h.x), close };
+  hits.sort((a, b) => b.s - a.s || b.x.pop - a.x.pop); const top = hits[0];
+  return { hits: hits.slice(0, 8).map((h) => h.x), close, ...(!close && top?.s <= IN_FIELD && { group: top.x.fieldName }) };
 }
 
 export class Collector {
@@ -98,5 +100,5 @@ export class Collector {
     const had = Object.keys(q.merged).length; await merge(this.api, q, names); if (Object.keys(q.merged).length > had) await this.store.put('q-' + slug, q, q.week); return { merged: q.merged };
   }
   // 저장해 둔 질문 목록에서 찾는다. 목록 전체는 밖으로 내보내지 않고 최대 8개만 준다.
-  async search(query) { const { hits, close } = match(query, [...(await this.everything()).values()]); return { close, hits: hits.map(({ slug, text, topic, field }) => ({ slug, text, topic, field })) }; }
+  async search(query) { const { hits, close, group } = match(query, [...(await this.everything()).values()]); return { close, group, hits: hits.map(({ slug, text, topic, field }) => ({ slug, text, topic, field })) }; }
 }

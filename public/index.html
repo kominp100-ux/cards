@@ -13,28 +13,16 @@
   <p>여러 AI가 먼저 꼽은 답을 골라 내 템플릿으로 카드뉴스를 만듭니다.</p>
 </header>
 
-<section id="pick" aria-labelledby="h-find">
-  <h2 id="h-find">소재 찾기</h2>
-  <form id="find" role="search" class="row"><label for="findText" class="grow">어떤 소재로 만들까요? <input type="search" id="findText" maxlength="40" placeholder="예: 치킨, 러닝화, 웹툰" autocomplete="off" enterkeyhint="search"></label><button id="findGo" class="main">검색</button></form>
+<section id="pick" aria-label="소재 고르기">
+  <form id="find" role="search" class="row"><label for="findText" class="grow">어떤 소재로 만들까요? <input type="search" id="findText" maxlength="40" placeholder="예: 러닝화, 제습기, 텐트" autocomplete="off" enterkeyhint="go"></label><button id="findGo" class="main">카드 만들기</button></form>
   <p id="findNote" class="soft" role="status"></p>
   <ul id="findList" aria-label="찾은 소재"></ul>
-
-  <h2 id="h-in">소재 자동으로 받기</h2>
-  <p class="soft">관심 분야에서 카드로 만들 만한 이야기만 골라 옵니다.</p>
-  <div id="fields" class="chips small" role="group" aria-label="관심 분야"></div>
-  <button id="collect" class="main wide">지금 모으기</button>
-  <div class="times"><span id="timesLabel">매일 자동으로 모을 시간</span><div id="times" class="chips small" role="group" aria-labelledby="timesLabel"></div>
-    <div class="row"><label for="newTime" class="grow">시간 추가 <input type="time" id="newTime" value="09:00"></label><button id="addTime">추가</button></div>
-    <p class="soft" id="timeNote"></p></div>
-  <p id="inNote" role="status"></p>
-  <ul id="inbox" aria-label="모아 온 소재"></ul>
-
-  <h2 id="h-topic">준비된 예시</h2>
+  <h2 id="h-topic">바로 볼 수 있는 예시</h2>
   <div id="topics" class="chips" role="radiogroup" aria-labelledby="h-topic"></div>
-  <p id="question"></p>
 </section>
 
 <main aria-label="카드 미리보기">
+  <p id="question"></p>
   <div id="cards" tabindex="0" aria-label="카드, 옆으로 넘겨 보기"></div>
   <div class="bar">
     <button id="save" class="main">카드 저장</button>
@@ -43,6 +31,20 @@
   </div>
   <p class="src">출처: GenRank.com, <span id="week"></span>. AI의 답변을 모은 것이며 특정 브랜드를 추천하지 않습니다.</p>
 </main>
+
+<section id="auto" aria-label="소재 자동으로 받기">
+  <details id="autoBox"><summary><span>매일 소재 자동으로 받기</span><small id="autoState"></small></summary>
+    <p class="soft">관심 분야에서 카드로 만들 만한 이야기만 골라 옵니다.</p>
+    <div id="fields" class="chips small" role="group" aria-label="관심 분야"></div>
+    <button id="collect" class="main wide">지금 모으기</button>
+    <div class="times"><span id="timesLabel">매일 자동으로 모을 시간</span><div id="times" class="chips small" role="group" aria-labelledby="timesLabel"></div>
+      <div class="row"><label for="newTime" class="grow">시간 추가 <input type="time" id="newTime" value="09:00"></label><button id="addTime">추가</button></div>
+      <p class="soft" id="timeNote"></p></div>
+  </details>
+  <p id="inNote" role="status"></p>
+  <h2 id="h-in" hidden>내 소재</h2>
+  <ul id="inbox" aria-labelledby="h-in"></ul>
+</section>
 
 <div id="controls">
   <section aria-labelledby="h-tpl">
@@ -69,7 +71,7 @@
     <div id="local" hidden>
       <div id="offline">
         <ol>
-          <li><a href="local-ai/start-local-ai.bat" download>로컬 AI 켜기 파일</a>을 받아 다운로드 폴더에서 더블클릭합니다. 윈도우 PC와 <a href="https://www.comfy.org/download" target="_blank" rel="noopener">ComfyUI</a>가 필요합니다.
+          <li><a href="local-ai/start-local-ai.bat" download>로컬 AI 켜기 파일</a>을 받아 다운로드 폴더에서 더블클릭합니다. 윈도우 PC와 <a href="https://www.comfy.org/download" target="_blank" rel="noopener">ComfyUI</a>가 필요합니다. 모델이 없으면 약 21GB를 받습니다. 그래픽카드 메모리 16GB, 메모리 16GB인 PC에서 시험했습니다.
             <details><summary>윈도우가 파일을 막았나요?</summary>인터넷에서 받은 실행 파일이라 막을 수 있습니다. 파일을 오른쪽 클릭해 속성을 열고, 맨 아래 "차단 해제"에 체크한 뒤 확인을 누르고 다시 더블클릭하세요. 무엇을 하는 파일인지는 메모장으로 열어 볼 수 있습니다.</details></li>
           <li>검은 창에 "준비됐습니다"가 나오면 아래 버튼을 누릅니다. 브라우저가 물으면 허용을 누르세요.</li>
         </ol>

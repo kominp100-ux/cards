@@ -27,6 +27,7 @@ export async function startInbox(app) {
   for (const x of items) app.add(x);
 
   function show() {
+    $('h-in').hidden = !items.length;
     $('inbox').replaceChildren(...items.map((x) => {
       const make = node('button', { type: 'button', className: 'main', textContent: made(x.work) ? '다시 보기' : '제작' }), del = node('button', { type: 'button', textContent: '지우기' }), li = node('li', {}, node('small', { textContent: `${clock(x.at)}${x.auto ? ' 자동' : x.picked ? ' 검색' : ''} · ${x.reason} · ${names[x.field] || ''}` }), node('strong', { textContent: x.work?.title || app.title(x.id) }), node('span', { textContent: x.q.text }), node('div', { className: 'pick' }, make, del));
       if (x.id === current) li.setAttribute('aria-current', 'true');
@@ -44,6 +45,7 @@ export async function startInbox(app) {
     $('times').replaceChildren(...s.times.map((t) => { const b = node('button', { type: 'button', textContent: `${t} ✕`, ariaLabel: `${t} 예약 지우기` }); b.onclick = () => { write({ times: read().times.filter((x) => x !== t) }); settings(); arm(); }; return b; }));
 const from = s.fields.map((f) => names[f]).filter(Boolean).join(' / '), run = s.lastRun ? ` 마지막 자동 모으기는 ${clock(s.lastRun.at)}, ${s.lastRun.n}개입니다.` : '';
     $('timeNote').textContent = !s.times.length ? '시간을 추가하면 위에서 고른 분야에서 매일 자동으로 모읍니다.' : !from ? '고른 분야가 없어 자동으로 모으지 못합니다. 위에서 분야를 골라 주세요.' : `다음은 ${clock(nextDue(s.times, Date.now()))}, ${from}에서 모읍니다.${run} 사이트를 열어 두세요. 닫혀 있었다면 다음에 열 때 모읍니다.`;
+    $('autoState').textContent = s.times.length && from ? `다음은 ${clock(nextDue(s.times, Date.now()))}` : '분야와 시간 정하기';
     $('timeNote').classList.toggle('bad', !!s.times.length && !from);
   }
 
@@ -75,22 +77,27 @@ const from = s.fields.map((f) => names[f]).filter(Boolean).join(' / '), run = s.
   $('find').onsubmit = async (ev) => {
     ev.preventDefault(); const q = $('findText').value.trim(), my = ++turn; $('findList').replaceChildren(); if (!q) return say('찾을 소재를 적어 주세요.', true); say('찾는 중입니다.');
     try {
-      const { hits, close } = await ask('/api/search', { q }, '찾지 못했습니다. 잠시 뒤 다시 해 주세요.'); if (my !== turn) return; // 그사이 다시 검색했으면 버린다
+      const { hits, close, group } = await ask('/api/search', { q }, '찾지 못했습니다. 잠시 뒤 다시 해 주세요.'); if (my !== turn) return; // 그사이 다시 검색했으면 버린다
       const ready = app.examples(q).filter((e) => !hits.some((h) => h.slug === e.slug)), list = [...ready, ...hits].slice(0, 8);
-      say(!list.length ? `"${q}"에 맞는 소재가 없습니다. 더 짧은 말로 찾아보세요. 의료, 금융, 술, 효능 관련 소재는 넣지 않았습니다.` : close && !ready.length ? `"${q}"에 딱 맞는 소재가 없어 비슷한 것을 보여 드립니다.` : `${list.length}개를 찾았습니다. 누르면 카드로 만듭니다.`);
+      say(!list.length ? `"${q}"에 맞는 소재가 없습니다. 더 짧은 말로 찾아보세요. 의료, 금융, 술, 효능 관련 소재는 넣지 않았습니다.` : close && !ready.length ? `"${q}"에 딱 맞는 소재가 없어 비슷한 것을 보여 드립니다.` : group && !ready.length ? `"${q}"만 다룬 소재는 없어 "${group}" 분야의 소재를 보여 드립니다. 하나를 골라 주세요.` : `${list.length}개를 찾았습니다.`);
       $('findList').replaceChildren(...list.map((h) => { const b = node('button', { type: 'button' }, node('strong', { textContent: h.topic }), node('span', { textContent: h.text })); b.onclick = () => choose(h, b); return node('li', {}, b); }));
+      // 딱 맞는 소재가 있으면 바로 카드로 만든다. 답변이 모자란 소재면 다음 것으로 넘어간다
+      if ((!close && !group) || ready.length) for (const h of list.slice(0, 3)) { if (my !== turn) return; const b = [...$('findList').querySelectorAll('button')].find((x) => x.firstChild.textContent === h.topic); if (!b || (await choose(h, b, true)) !== 'skip') break; }
     } catch (e) { if (my === turn) say(e instanceof TypeError ? OFFLINE : e.message, true); }
   };
-  async function choose(h, b) {
+  async function choose(h, b, first) {
+    const my = turn; // 받는 사이 새로 검색하면 이 소재는 버린다
     if (app.busy()) return say('지금 만드는 카드가 끝나면 다시 눌러 주세요.', true);
-    if (app.ready(h.slug)) return say(`준비된 예시로 "${h.topic}" 카드를 보여 드립니다.`);
+    const more = () => ($('findList').children.length > 1 ? ' 아래에서 다른 소재로 바꿀 수 있습니다.' : ''), on = () => $('findList').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b));
+    if (app.ready(h.slug)) { on(); return say(`준비된 예시로 "${h.topic}" 카드를 보여 드립니다.${more()}`); }
     const list = [...$('findList').querySelectorAll('button')]; list.forEach((x) => (x.disabled = true)); say(`"${h.topic}" 답변을 가져오는 중입니다.`);
     try {
       const [q] = await stories([h.slug], '가져오지 못했습니다. 잠시 뒤 다시 해 주세요.'), can = q && usable(q); if (can) await exact(q, can.f);
-      const pick = can && { q, field: h.field, reason: usable(q).reason }; if (!pick) { b.closest('li').remove(); return say(`"${h.topic}"은 이번 주 답변이 모자라 카드로 만들 수 없습니다. 다른 소재를 골라 주세요.`, true); }
+      if (my !== turn) return;
+      const pick = can && { q, field: h.field, reason: usable(q).reason }; if (!pick) { b.closest('li').remove(); say(`"${h.topic}"은 이번 주 답변이 모자라 카드로 만들 수 없습니다. 다른 소재를 골라 주세요.`, true); return 'skip'; }
       const id = `${pick.q.slug}@${pick.q.week}`; if (!items.some((x) => x.id === id)) await keep([{ id, at: Date.now(), n: 0, fresh: false, picked: true, ...pick }]);
-      say(`"${h.topic}" 카드를 만들었습니다. 아래 목록에도 넣어 두었습니다.`); app.make(id);
-    } catch (e) { say(e instanceof TypeError ? OFFLINE : e.message, true); } finally { list.forEach((x) => (x.disabled = false)); }
+      on(); say(`"${h.topic}" 카드를 만들었습니다.${more()}`); app.make(id, first);
+    } catch (e) { if (my === turn) say(e instanceof TypeError ? OFFLINE : e.message, true); } finally { list.forEach((x) => (x.disabled = false)); }
   }
 
   async function collect(auto) {

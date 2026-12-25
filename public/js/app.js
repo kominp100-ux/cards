@@ -147,7 +147,7 @@ async function makeImage(w) {
 }
 const job = (fn) => async () => {
   if (S.busy) return; const slug = S.slug, w = work(slug, 'local'); lock(true);
-  try { say((await fn(slug, w) || '') + `${facts[slug].topic} 카드가 완성됐습니다.`); await inbox.save(slug, w); }
+  try { const note = await fn(slug, w) || ''; await inbox.save(slug, w); say(`${note}${facts[slug].topic} 카드가 완성됐습니다.`); } // 저장까지 끝난 뒤에 알린다
   catch (e) {
     const lost = e instanceof TypeError; if (lost) { $('offline').hidden = false; $('online').hidden = true; }
     say(lost ? '로컬 AI와 연결이 끊겼습니다. 켜져 있는지 확인하고 다시 연결해 주세요.' : e.message, true);
@@ -187,11 +187,11 @@ inbox = await startInbox({
     S.slug = slug; S.mode = 'example'; document.querySelector('[name=mode][value=example]').checked = true; sync(); $('cards').scrollTo({ left: 0 }); if (innerWidth < 960) document.querySelector('main').scrollIntoView({ behavior: 'smooth' }); return true;
   },
   // 제작: 고른 소재를 지금 템플릿에 끼워 넣고, 로컬 AI가 연결돼 있으면 문구와 그림까지 만든다
-  make(id) {
+  make(id, look) { // look: 검색해서 바로 보여주는 것이라 로컬 AI를 스스로 돌리지 않는다
     if (S.busy) return say('지금 만드는 카드가 끝나면 다시 눌러 주세요.', true);
     S.slug = id; sync(); $('cards').scrollTo({ left: 0 }); if (innerWidth < 960) document.querySelector('main').scrollIntoView({ behavior: 'smooth' });
     if (made(found[id].work)) return say('전에 만든 카드입니다. 다시 만들 수도 있습니다.');
-    if (ai.base) return $('both').click();
-    say('템플릿에 내용과 준비된 그림을 넣었습니다. 이대로 저장해도 되고, 로컬 AI를 연결하면 문구와 그림을 새로 만들어 줍니다.');
+    if (ai.base && !look) return $('both').click();
+    say(ai.base ? '준비된 그림을 넣었습니다. "문구와 그림 만들기"를 누르면 내 PC의 AI로 새로 만듭니다.' : '템플릿에 내용과 준비된 그림을 넣었습니다. 이대로 저장해도 되고, 로컬 AI를 연결하면 문구와 그림을 새로 만들어 줍니다.');
   },
 });
