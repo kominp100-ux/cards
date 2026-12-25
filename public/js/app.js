@@ -14,7 +14,9 @@ const S = { slug: null, mode: 'example', tpl: saved.tpl || 'magazine', accents: 
 const ai = new LocalAI(); let inbox = null;
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify({ tpl: S.tpl, accents: S.accents, account: S.account })); } catch { /* 저장 못 해도 동작은 한다 */ } };
 
-const [questions, examples] = await Promise.all([fetch('data/questions.json').then((r) => r.json()), fetch('examples/examples.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({}))]);
+const [questions, examples, pictures] = await Promise.all([fetch('data/questions.json').then((r) => r.json()), fetch('examples/examples.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({})), fetch('pictures/list.json').then((r) => (r.ok ? r.json() : [])).then((l) => new Set(l)).catch(() => new Set())]);
+// 미리 그려 둔 그림: 소재 전용이 없으면 그 분야의 공용 그림을 쓴다
+const pictureOf = (x) => { const k = [x.q.slug, `field-${x.field}`].find((n) => pictures.has(n)); return k && `pictures/${k}.jpg`; };
 const facts = Object.fromEntries(questions.map((q) => [q.slug, computeFacts(q)]));
 let mine = await allTemplates().catch(() => []);
 const list = () => [...TEMPLATES, ...mine], tpl = () => list().find((t) => t.id === S.tpl) || TEMPLATES[0];
@@ -31,6 +33,7 @@ const work = (slug = S.slug, mode = modeOf(slug)) => (S.work[slug + mode] ??= ((
     const old = found[slug]?.work, w = { ...base, ...(old && { title: old.title, sub: old.sub, image: old.image, edits: old.edits || {} }), img: null };
     for (const [k, b] of Object.entries(old?.more || {})) { const u = URL.createObjectURL(b); w.moreBlobs[k] = b; loadImg(u).then((i) => { w.more[k] = i; if (w === work()) draw(); }).catch(() => {}).finally(() => URL.revokeObjectURL(u)); }
     if (old?.blob) { const u = URL.createObjectURL(old.blob); loadImg(u).then((i) => { w.img = i; w.blob = old.blob; if (w === work()) draw(); }).catch(() => {}).finally(() => URL.revokeObjectURL(u)); }
+    else if (found[slug]) { const src = pictureOf(found[slug]); if (src) loadImg(src).then((i) => { w.img ??= i; if (w === work()) draw(); }).catch(() => {}); }
     return w;
   }
   const w = { ...base, ...(ex && { title: ex.title, sub: ex.sub, image: ex.image }), img: null };
@@ -172,6 +175,6 @@ inbox = await startInbox({
     S.slug = id; sync(); $('cards').scrollTo({ left: 0 }); if (innerWidth < 960) document.querySelector('main').scrollIntoView({ behavior: 'smooth' });
     if (found[id].work?.blob) return say('전에 만든 카드입니다. 다시 만들 수도 있습니다.');
     if (ai.base) return $('both').click();
-    say('템플릿에 내용을 넣었습니다. 이대로 저장해도 되고, 로컬 AI를 연결하면 문구와 그림을 만들어 줍니다.');
+    say('템플릿에 내용과 준비된 그림을 넣었습니다. 이대로 저장해도 되고, 로컬 AI를 연결하면 문구와 그림을 새로 만들어 줍니다.');
   },
 });

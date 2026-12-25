@@ -4,3 +4,5 @@
   X-Frame-Options: DENY
 /fonts/*
   Cache-Control: public, max-age=604800
+/pictures/*.jpg
+  Cache-Control: public, max-age=86400
