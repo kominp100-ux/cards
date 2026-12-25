@@ -1,0 +1,177 @@
+import { computeFacts, weekLabel } from './facts.js';
+import { baseCopy, promptFor, SYSTEM, parseCopy, imagePrompt, caption, SCENE_SYSTEM, scenePrompt, parseScene } from './copy.js';
+import { LocalAI } from './comfy.js';
+import { TEMPLATES, copyTemplate, blankTemplate, cleanTemplate } from './templates.js';
+import { renderPage, loadBg } from './render.js';
+import { openEditor } from './editor.js';
+import { allTemplates, putTemplate, removeTemplate } from './store.js';
+import { storyOf, sayOf, picsOf, SAY } from './story.js';
+import { startInbox } from './inbox.js';
+
+const $ = (id) => document.getElementById(id), KEY = 'cardnews:v1';
+const saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
+const S = { slug: null, mode: 'example', tpl: saved.tpl || 'magazine', accents: saved.accents || {}, account: saved.account || '', work: {}, busy: false };
+const ai = new LocalAI(); let inbox = null;
+const keep = () => { try { localStorage.setItem(KEY, JSON.stringify({ tpl: S.tpl, accents: S.accents, account: S.account })); } catch { /* 저장 못 해도 동작은 한다 */ } };
+
+const [questions, examples] = await Promise.all([fetch('data/questions.json').then((r) => r.json()), fetch('examples/examples.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({}))]);
+const facts = Object.fromEntries(questions.map((q) => [q.slug, computeFacts(q)]));
+let mine = await allTemplates().catch(() => []);
+const list = () => [...TEMPLATES, ...mine], tpl = () => list().find((t) => t.id === S.tpl) || TEMPLATES[0];
+const accentOf = (t) => S.accents[t.id] || t.accent, accent = () => accentOf(tpl());
+const ready = () => Promise.all(mine.flatMap((t) => t.pages).map((p) => p.bgImg && loadBg(p.bgImg)));
+const loadImg = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+
+// 자동으로 모은 소재는 준비된 예시가 없으므로 항상 로컬 방식이다
+const found = {}, modeOf = (slug) => (found[slug] ? 'local' : S.mode);
+// 소재마다, 방식(예시/로컬)마다 작업 내용을 따로 보관한다
+const work = (slug = S.slug, mode = modeOf(slug)) => (S.work[slug + mode] ??= (() => {
+  const base = { ...baseCopy(facts[slug]), edits: {}, more: {}, moreBlobs: {} }, ex = examples[slug]?.week === facts[slug].week ? examples[slug] : null;
+  if (mode === 'local') {
+    const old = found[slug]?.work, w = { ...base, ...(old && { title: old.title, sub: old.sub, image: old.image, edits: old.edits || {} }), img: null };
+    for (const [k, b] of Object.entries(old?.more || {})) { const u = URL.createObjectURL(b); w.moreBlobs[k] = b; loadImg(u).then((i) => { w.more[k] = i; if (w === work()) draw(); }).catch(() => {}).finally(() => URL.revokeObjectURL(u)); }
+    if (old?.blob) { const u = URL.createObjectURL(old.blob); loadImg(u).then((i) => { w.img = i; w.blob = old.blob; if (w === work()) draw(); }).catch(() => {}).finally(() => URL.revokeObjectURL(u)); }
+    return w;
+  }
+  const w = { ...base, ...(ex && { title: ex.title, sub: ex.sub, image: ex.image }), img: null };
+  if (ex) loadImg(`examples/${slug}.jpg`).then((i) => { w.img = i; if (w === work()) draw(); }).catch(() => {});
+  return w;
+})());
+const story = () => { const s = storyOf(facts[S.slug]), ed = work().edits; for (const k in s) Object.assign(s[k], ed[k]); return s; };
+const data = () => ({ facts: facts[S.slug], story: story(), ...work(), week: weekLabel(facts[S.slug].week), account: S.account });
+
+let raf; const draw = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(drawNow); };
+function drawNow() {
+  const d = data(), n = tpl().pages.length, box = $('cards');
+  while (box.children.length > n) box.lastChild.remove();
+  while (box.children.length < n) { const g = document.createElement('figure'), c = document.createElement('canvas'); c.role = 'img'; c.ariaLabel = `카드 ${box.children.length + 1}`; g.append(c); box.append(g); }
+  box.querySelectorAll('canvas').forEach((cv, i) => renderPage(cv, tpl(), accent(), i, d));
+  document.querySelectorAll('#templates button').forEach((b, i) => { const t = list()[i]; b.setAttribute('aria-checked', t === tpl()); renderPage(b.firstChild, t, accentOf(t), 0, d, .3); });
+  $('save').textContent = `카드 ${n}장 저장`; $('tplMine').hidden = !tpl().custom;
+}
+function sync() {
+  const f = facts[S.slug], w = work();
+  document.querySelectorAll('#topics button').forEach((b) => b.setAttribute('aria-checked', b.dataset.slug === S.slug));
+  $('question').textContent = `"${f.question}"라고 AI ${f.M}곳에 물은 답`; $('week').textContent = weekLabel(f.week);
+  $('title').value = w.title; $('sub').value = w.sub; $('scene').value = w.image; $('accent').value = accent();
+  const local = modeOf(S.slug) === 'local'; $('local').hidden = $('scenebox').hidden = !local; $('exnote').hidden = local; $('seg').hidden = !!found[S.slug]; inbox?.mark(S.slug); showLines(); draw();
+}
+// 템플릿이 쓰는 장 제목과 요점만 고칠 수 있게 보여준다
+function showLines() {
+  const s = story(), w = work(), P = tpl().pages, rows = [], seen = new Set(), first = P.findIndex((p) => p.els.some((e) => e.str?.includes('{sub}')));
+  P.forEach((p, i) => {
+    const k = sayOf(P, i), has = (t) => p.els.some((e) => e.str?.includes(t)), subs = p.els.filter((e) => e.str?.includes('{sub}')).length - (i === first ? 1 : 0); if (seen.has(k)) return; seen.add(k);
+    const add = (name, prop, area, get, set) => { const l = document.createElement('label'), x = document.createElement(area ? 'textarea' : 'input'), id = `line-${k}-${prop}`; x.id = l.htmlFor = id; if (area) x.rows = area; else x.type = 'text'; x.maxLength = 600; x.value = get(s[k][prop]); x.oninput = () => { (w.edits[k] ??= {})[prop] = set(x.value); draw(); }; x.onchange = () => inbox?.save(S.slug, w); l.append(`${i + 1}장 ${name} `, x); rows.push(l); }, same = (v) => v;
+    if (has('{tag}')) add('이름표', 'tag', 0, same, same); if (has('{head}')) add('제목', 'head', 2, same, same);
+    if (p.els.some((e) => e.t === 'points') || subs > 0) add('요점 (한 줄에 하나씩)', 'points', 4, (v) => v.join('\n'), (v) => v.split('\n').map((t) => t.trim()).filter(Boolean));
+  });
+  $('lines').hidden = !rows.length; $('linesBox').replaceChildren(...rows);
+}
+
+for (const q of questions) { const b = document.createElement('button'); b.type = 'button'; b.role = 'radio'; b.dataset.slug = q.slug; b.textContent = q.topic; b.onclick = () => { S.slug = q.slug; sync(); $('cards').scrollTo({ left: 0 }); }; $('topics').append(b); }
+function showTemplates() { $('templates').replaceChildren(...list().map((t) => { const b = document.createElement('button'); b.type = 'button'; b.role = 'radio'; b.append(document.createElement('canvas'), t.name); b.onclick = () => { S.tpl = t.id; keep(); sync(); $('cards').scrollTo({ left: 0 }); }; return b; })); }
+showTemplates();
+
+// --- 내 템플릿 ---
+async function store(t) {
+  try { await putTemplate(t); } catch { done('이 브라우저에 저장하지 못했습니다. 창을 닫으면 템플릿이 사라집니다'); }
+  mine = mine.some((x) => x.id === t.id) ? mine.map((x) => (x.id === t.id ? t : x)) : [...mine, t];
+  S.tpl = t.id; delete S.accents[t.id]; keep(); await ready(); showTemplates(); sync();
+}
+const edit = async (t) => { const r = await openEditor(t, () => ({ ...data(), account: S.account || '@내 계정' })); if (r) await store({ ...r, made: r.made || Date.now() }); };
+$('tplCopy').onclick = () => edit(copyTemplate(tpl(), accent(), `내 ${tpl().name}`.slice(0, 20))); $('tplBlank').onclick = () => edit(blankTemplate()); $('tplEdit').onclick = () => edit({ ...tpl(), accent: accent() });
+$('tplDelete').onclick = async () => { const t = tpl(); if (!confirm(`"${t.name}" 템플릿을 삭제할까요? 되돌릴 수 없습니다.`)) return; await removeTemplate(t.id).catch(() => {}); mine = mine.filter((x) => x !== t); S.tpl = 'magazine'; keep(); showTemplates(); sync(); };
+$('tplExport').onclick = () => { const { name, pages } = tpl(), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ name, accent: accent(), pages })], { type: 'application/json' })); a.download = `${name}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000); };
+$('tplImport').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { await store({ ...cleanTemplate(JSON.parse(await f.text())), made: Date.now() }); done('템플릿을 불러왔습니다'); } catch { done('템플릿 파일이 아닙니다'); } };
+
+$('accent').oninput = (e) => { S.accents[S.tpl] = e.target.value; keep(); draw(); };
+$('account').value = S.account; $('account').oninput = (e) => { S.account = e.target.value; keep(); draw(); };
+for (const [id, k] of [['title', 'title'], ['sub', 'sub'], ['scene', 'image']]) { $(id).oninput = (e) => { work()[k] = e.target.value; draw(); }; $(id).addEventListener('change', () => inbox?.save(S.slug, work())); }
+document.querySelectorAll('[name=mode]').forEach((r) => { r.onchange = () => { S.mode = r.value; sync(); }; });
+
+// --- 로컬 AI ---
+const say = (m, bad) => { $('status').textContent = m; $('status').classList.toggle('bad', !!bad); };
+const lock = (on) => { S.busy = on; for (const id of ['connect', 'both', 'copyOnly', 'imgOnly']) $(id).disabled = on; };
+$('connect').onclick = async () => {
+  lock(true); say('찾는 중입니다. 브라우저가 물으면 허용을 눌러 주세요.');
+  const r = await ai.connect().catch((e) => ({ state: 'error', e })); lock(false);
+  $('offline').hidden = r.state === 'ok'; $('online').hidden = r.state !== 'ok';
+  if (r.state === 'ok') return say(`연결됐습니다. ${r.gpu}`);
+  const perm = await navigator.permissions?.query({ name: 'loopback-network' }).catch(() => navigator.permissions.query({ name: 'local-network-access' })).catch(() => null);
+  say(perm?.state === 'denied' ? '브라우저에서 이 사이트의 로컬 네트워크 접근이 차단돼 있습니다. 주소창 왼쪽 아이콘을 눌러 허용으로 바꿔 주세요.'
+    : r.state === 'blocked' ? 'ComfyUI는 켜져 있지만 이 사이트의 접속을 막고 있습니다. 위의 "로컬 AI 켜기 파일"로 켜 주세요.'
+    : r.state === 'models' ? `필요한 것이 없습니다: ${r.missing.join(', ')}. "로컬 AI 켜기 파일"을 실행하면 받을 수 있습니다.`
+    : '켜져 있는 로컬 AI를 찾지 못했습니다. "로컬 AI 켜기 파일"을 먼저 실행해 주세요.', true);
+};
+async function scene(f, w) {
+  if (w.image.trim()) return; say('표지 그림에 놓을 것을 정하는 중');
+  w.image = parseScene(await ai.text(scenePrompt(f), SCENE_SYSTEM), f); if (w === work()) sync();
+}
+async function makeCopy(slug, w) {
+  const f = facts[slug], base = baseCopy(f); let r, half = null;
+  for (let i = 1; i <= 5; i++) {
+    r = parseCopy(await ai.text(promptFor(f), SYSTEM, (s) => say(`문구를 쓰는 중 (${i}번째 시도, ${s}초)`)), f, base);
+    half ??= r.half; if (i === 5 && r.error && half) r = half; // 제목만 쓸 만했으면 보조 문장만 기본으로 채운다
+    if (!r.error) { Object.assign(w, r); if (w === work()) sync(); await scene(f, w); return ''; }
+  }
+  await scene(f, w); if (w === work()) sync();
+  return `AI 문구가 검사를 통과하지 못해 기본 문구를 넣었습니다 (${r.error}). `;
+}
+async function makeImage(w) {
+  if (!w.image.trim()) throw new Error('그림 설명이 비어 있습니다. 문구를 먼저 만들거나 직접 적어 주세요.');
+  const t = tpl(), pics = picsOf(t); w.more = {}; w.moreBlobs = {}; // 템플릿이 쓰는 그림 수만큼 그린다
+  for (const [n, pic] of pics.entries()) {
+    const b = await ai.image(imagePrompt(w.image, t.look, pic), (s) => say(`그림을 그리는 중 (${pics.length}장 중 ${n + 1}번째, ${s}초). 한 장에 1분쯤 걸립니다.`)), u = URL.createObjectURL(b), i = await loadImg(u); URL.revokeObjectURL(u);
+    if (pic === 1) { w.img = i; w.blob = b; } else { w.more[pic] = i; w.moreBlobs[pic] = b; } if (w === work()) draw();
+  }
+}
+const job = (fn) => async () => {
+  if (S.busy) return; const slug = S.slug, w = work(slug, 'local'); lock(true);
+  try { say((await fn(slug, w) || '') + `${facts[slug].topic} 카드가 완성됐습니다.`); await inbox.save(slug, w); }
+  catch (e) {
+    const lost = e instanceof TypeError; if (lost) { $('offline').hidden = false; $('online').hidden = true; }
+    say(lost ? '로컬 AI와 연결이 끊겼습니다. 켜져 있는지 확인하고 다시 연결해 주세요.' : e.message, true);
+  } finally { lock(false); }
+};
+$('both').onclick = job(async (s, w) => { const note = await makeCopy(s, w); await makeImage(w); return note; });
+$('copyOnly').onclick = job(makeCopy); $('imgOnly').onclick = job((s, w) => makeImage(w));
+
+// --- 저장, 복사 ---
+const done = (m) => { $('done').textContent = m; setTimeout(() => { if ($('done').textContent === m) $('done').textContent = ''; }, 4000); };
+$('save').onclick = async () => {
+  drawNow();
+  const files = await Promise.all([...document.querySelectorAll('#cards canvas')].map((c, i) => new Promise((ok) => c.toBlob((b) => ok(new File([b], `${facts[S.slug].topic}-${i + 1}.png`, { type: 'image/png' })), 'image/png'))));
+  if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files })) { try { await navigator.share({ files }); return done('저장했습니다'); } catch (e) { if (e.name === 'AbortError') return; } }
+  for (const f of files) { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000); await new Promise((r) => setTimeout(r, 250)); }
+  done(`카드 ${files.length}장을 저장했습니다`);
+};
+$('caption').onclick = async () => {
+  const t = caption(facts[S.slug], work().title, weekLabel(facts[S.slug].week), !!work().img);
+  try { await navigator.clipboard.writeText(t); done('게시글 문구를 복사했습니다'); } catch { done('복사하지 못했습니다. 브라우저의 클립보드 권한을 확인해 주세요'); }
+};
+
+S.slug = questions[0].slug; await ready();
+await Promise.all([500, 600, 700, 800, 900].map((w) => document.fonts.load(`${w} 40px "Pretendard Variable"`, '가A1'))).catch(() => {});
+sync();
+
+// --- 소재 모으기 ---
+inbox = await startInbox({
+  add(item) { found[item.id] = item; facts[item.id] ??= computeFacts(item.q); },
+  drop(id) { if (S.slug === id) { S.slug = questions[0].slug; sync(); } delete found[id]; },
+  title: (id) => baseCopy(facts[id]).title,
+  busy: () => S.busy,
+  examples: (q) => { const k = q.replace(/\s/g, ''); return questions.filter((x) => (x.topic + x.text).replace(/\s/g, '').includes(k)).map(({ slug, topic, text }) => ({ slug, topic, text })); },
+  // 로컬 AI가 연결돼 있지 않으면 그림까지 있는 준비된 예시를 먼저 보여준다
+  ready(slug) {
+    if (ai.base || !questions.some((x) => x.slug === slug)) return false;
+    S.slug = slug; S.mode = 'example'; document.querySelector('[name=mode][value=example]').checked = true; sync(); $('cards').scrollTo({ left: 0 }); if (innerWidth < 960) document.querySelector('main').scrollIntoView({ behavior: 'smooth' }); return true;
+  },
+  // 제작: 고른 소재를 지금 템플릿에 끼워 넣고, 로컬 AI가 연결돼 있으면 문구와 그림까지 만든다
+  make(id) {
+    if (S.busy) return say('지금 만드는 카드가 끝나면 다시 눌러 주세요.', true);
+    S.slug = id; sync(); $('cards').scrollTo({ left: 0 }); if (innerWidth < 960) document.querySelector('main').scrollIntoView({ behavior: 'smooth' });
+    if (found[id].work?.blob) return say('전에 만든 카드입니다. 다시 만들 수도 있습니다.');
+    if (ai.base) return $('both').click();
+    say('템플릿에 내용을 넣었습니다. 이대로 저장해도 되고, 로컬 AI를 연결하면 문구와 그림을 만들어 줍니다.');
+  },
+});

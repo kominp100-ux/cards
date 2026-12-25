@@ -1,0 +1,1 @@
+{"name":"cardnews","private":true,"type":"module","scripts":{"data":"node scripts/build-data.mjs","examples":"node scripts/make-examples.mjs","dev":"node scripts/serve.mjs"}}

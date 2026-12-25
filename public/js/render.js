@@ -1,0 +1,122 @@
+import { sayOf, subLines } from './story.js';
+// 템플릿의 칸에 내용을 끼워 넣어 1080×1350 카드로 그린다.
+export const W = 1080, H = 1350;
+const F = '"Pretendard Variable", Pretendard, "Malgun Gothic", sans-serif';
+const font = (c, size, weight) => { c.font = `${weight} ${size}px ${F}`; };
+
+function wrap(c, text, w) {
+  const out = [];
+  for (const para of text.split('\n')) {
+    let line = '';
+    for (const word of para.split(/[ \t]+/)) {
+      const next = line ? line + ' ' + word : word;
+      if (c.measureText(next).width <= w) { line = next; continue; }
+      if (line) out.push(line); line = word;
+      while (c.measureText(line).width > w) { let i = line.length - 1; while (i > 1 && c.measureText(line.slice(0, i)).width > w) i--; out.push(line.slice(0, i)); line = line.slice(i); }
+    }
+    out.push(line);
+  }
+  return out;
+}
+// "5곳", "24번"처럼 단위가 붙은 숫자만 강조색으로 쓴다. 제품 이름 속 숫자는 그대로 둔다.
+const NUM = /(?<![A-Za-z0-9.,-])(\d[\d,]*(?:\.\d+)?)(?=\s?(?:곳|번|개|주|위|%|가지|년|월|일|살|명|시간|장|점|원|만|배))/;
+function rich(c, s, x, y, align, fill, hi) {
+  c.fillStyle = fill; c.textAlign = align; if (!hi || !NUM.test(s)) return c.fillText(s, x, y);
+  const w = c.measureText(s).width; let at = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x, done = ''; c.textAlign = 'left';
+  s.split(NUM).forEach((part, n) => { c.fillStyle = n % 2 ? hi : fill; c.fillText(part, at + c.measureText(done).width, y); done += part; });
+}
+function points(c, items, e) {
+  let size = e.size, rows, total; const lh = 1.38;
+  for (; size > 20; size -= 2) { font(c, size, e.weight || 500); rows = items.map((s) => wrap(c, s, e.w - size * 1.1)); total = rows.flat().length * size * lh + (rows.length - 1) * size * .5; if (total <= e.h) break; }
+  c.textBaseline = 'middle'; let y = e.y;
+  for (const r of rows) { c.fillStyle = e.bar; c.beginPath(); c.arc(e.x + size * .2, y + size * lh / 2, size * .15, 0, 7); c.fill(); for (const l of r) { rich(c, l, e.x + size * 1.1, y + size * lh / 2, 'left', e.ink, e.hi); y += size * lh; } y += size * .5; }
+}
+// 몇 번째 장인지 보여주는 점
+function dots(c, e, i, n) {
+  const h = e.h, long = h * 2.6, gap = h * .9, w = long + (n - 1) * (h + gap); let x = e.x + (e.align === 'center' ? (e.w - w) / 2 : e.align === 'right' ? e.w - w : 0);
+  for (let k = 0; k < n; k++) { const l = k === i ? long : h; c.fillStyle = k === i ? e.bar : e.ink; c.beginPath(); c.roundRect(x, e.y, l, h, h / 2); c.fill(); x += l + gap; }
+}
+// 칸에 들어갈 때까지 글자를 줄인다.
+function text(c, s, e) {
+  if (!s) return; s = s.replace(/첫 답/g, '첫\u00a0답'); // 이 말은 줄을 나누지 않는다
+  let size = e.size, lines; const lh = e.lh || 1.25;
+  for (; size > 20; size -= 2) { font(c, size, e.weight); lines = wrap(c, s, e.w); if (lines.length * size * lh <= e.h + size * .3) break; }
+  if (lines.length > 1 && lines.at(-1).length <= 2 && e.weight >= 800) { for (let w = e.w; w > e.w * .7; w -= 20) { const l = wrap(c, s, w); if (l.length > lines.length) break; lines = l; if (l.at(-1).length > 2) break; } }
+  const total = lines.length * size * lh; let y = e.y + (e.valign === 'middle' ? (e.h - total) / 2 : e.valign === 'bottom' ? e.h - total : 0);
+  c.textBaseline = 'middle'; c.textAlign = e.align || 'left';
+  const x = e.align === 'right' ? e.x + e.w : e.align === 'center' ? e.x + e.w / 2 : e.x;
+  if (e.pill) { const w = c.measureText(lines[0]).width; c.fillStyle = e.pill; const left = x - (e.align === 'center' ? (w + 48) / 2 : e.align === 'right' ? w + 48 : 0); c.beginPath(); c.roundRect(left, y - 14, w + 48, size * lh + 28, 50); c.fill(); if (e.stroke) { c.strokeStyle = e.stroke; c.lineWidth = e.lw || 2; c.stroke(); } c.textAlign = 'left'; c.fillStyle = e.fill; c.fillText(lines[0], left + 24, y + size * lh / 2); return; }
+  for (const l of lines) { rich(c, l, x, y + size * lh / 2, e.align || 'left', e.fill, e.hi); y += size * lh; }
+}
+function one(c, s, x, y, w, size, weight, fill, align = 'left') {
+  for (; size > 20; size -= 2) { font(c, size, weight); if (c.measureText(s).width <= w) break; }
+  c.fillStyle = fill; c.textAlign = align; c.textBaseline = 'middle'; c.fillText(s, x, y);
+}
+// 그림이 하나뿐일 때 다른 그림 칸은 같은 그림을 다르게 잘라 보여준다
+const CROP = { 2: [1.3, .5, .7], 3: [1.75, .25, .85], 4: [1.55, .8, .6] };
+function image(c, e, img, accent, crop = [1, .5, .82]) {
+  c.save(); c.beginPath(); c.rect(e.x, e.y, e.w, e.h); c.clip();
+  if (img) {
+    const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, k = Math.max(e.w / iw, e.h / ih) * (e.blur ? 1.1 : crop[0]);
+    if (e.blur) c.filter = `blur(${e.blur}px)`;
+    c.drawImage(img, e.x + (e.w - iw * k) * crop[1], e.y + (e.h - ih * k) * (e.blur ? .5 : crop[2]), iw * k, ih * k); c.filter = 'none';
+  } else { c.fillStyle = accent; c.fillRect(e.x, e.y, e.w, e.h); c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(e.x, e.y, e.w, e.h); const r = Math.min(e.w, e.h) * .34; stamp(c, e.x + e.w / 2, e.y + e.h * (e.h > 900 ? .32 : .5), r, 'rgba(255,255,255,.28)'); } // 그림이 없을 때도 그대로 쓸 수 있는 무늬
+  if (e.shade) { c.fillStyle = `rgba(14,16,18,${e.shade})`; c.fillRect(e.x, e.y, e.w, e.h); }
+  if (e.fade) { const g = c.createLinearGradient(0, e.y + e.h * .35, 0, e.y + e.h * .85); g.addColorStop(0, 'rgba(14,16,18,0)'); g.addColorStop(1, 'rgba(14,16,18,.88)'); c.fillStyle = g; c.fillRect(e.x, e.y, e.w, e.h); }
+  c.restore();
+}
+// 기표 도장
+function stamp(c, x, y, r, fill) {
+  c.save(); c.translate(x, y); c.rotate(-.14); c.strokeStyle = fill; c.lineCap = 'square';
+  c.lineWidth = r * .15; c.beginPath(); c.arc(0, 0, r * .9, 0, 7); c.stroke();
+  c.lineWidth = r * .17; c.beginPath(); c.moveTo(-r * .12, -r * .5); c.lineTo(-r * .12, r * .5); c.moveTo(-r * .12, -r * .06); c.lineTo(r * .36, r * .2); c.stroke(); c.restore();
+}
+const names = (b) => (b.length > 2 ? `${b[0]}, ${b[1]} 외 ${b.length - 2}` : b.join(', '));
+
+// 배경 그림은 한 번만 읽어 두고 다시 쓴다
+const bgs = new Map();
+export const loadBg = (src) => { if (!bgs.has(src)) { const i = new Image(); i.src = src; bgs.set(src, i.decode().then(() => { i.ok = true; return i; }, () => i)); bgs.get(src).img = i; } return bgs.get(src); };
+
+export function renderPage(cv, tpl, accent, i, d, scale = 1) {
+  const pages = tpl.pages, p = pages[i], c = cv.getContext('2d'); cv.width = W * scale; cv.height = H * scale; c.scale(scale, scale);
+  const real = (e) => { const o = { ...e }; for (const k in o) if (o[k] === '$a') o[k] = accent; return o; };
+  c.fillStyle = p.bg === '$a' ? accent : p.bg; c.fillRect(0, 0, W, H);
+  if (p.bgImg) { const b = loadBg(p.bgImg); if (b.img.ok) image(c, { x: 0, y: 0, w: W, h: H }, b.img, accent); }
+  const f = d.facts, v = { ...d, page: i + 1, pages: pages.length, topic: f.topic, question: f.question, total: f.total, quote: f.quote?.text, quoteAi: f.quote?.ai, ailabel: d.img ? ' · 그림은 AI 생성' : '' };
+  const sec = d.story[sayOf(pages, i)], subs = subLines(pages, i, d); Object.assign(v, { tag: sec.tag, head: sec.head });
+  const fill = (s, e) => s.replace('{sub}', () => subs.get(e) ?? '').replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
+  for (const raw of p.els) {
+    const e = real(raw);
+    if (e.t === 'box') { c.fillStyle = e.fill; c.fillRect(e.x, e.y, e.w, e.h); if (e.stroke) { c.strokeStyle = e.stroke; c.lineWidth = e.lw; c.strokeRect(e.x, e.y, e.w, e.h); } }
+    if (e.t === 'text') text(c, fill(e.str, raw), e);
+    if (e.t === 'points') points(c, sec.points.filter(Boolean).slice(0, e.n || 3), e);
+    if (e.t === 'dots') dots(c, e, i, pages.length);
+    if (e.t === 'glow') { const r = Math.max(e.w, e.h) / 2, x = e.x + e.w / 2, y = e.y + e.h / 2, g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, e.fill + '3C'); g.addColorStop(1, e.fill + '00'); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }
+    if (e.t === 'image') { const own = e.pic > 1 && d.more?.[e.pic]; image(c, e, own || d.img, accent, !own && CROP[e.pic] || undefined); }
+    if (e.t === 'stamp') stamp(c, e.x + e.w / 2, e.y + e.h / 2, Math.min(e.w, e.h) / 2, e.fill);
+    if (e.t === 'votes') {
+      const mark = f.leaderVotes > 1 && e.mark; // 도장: 가장 많은 AI가 첫 답으로 꼽은 이름. 모두 1표씩이면 찍지 않는다
+      const h = e.h / f.firsts.length, col = e.w * .36, pad = e.flat ? 0 : 46;
+      f.firsts.forEach((x, n) => {
+        const y = e.y + h * n, mid = y + h / 2, lead = x.brands.includes(f.leader);
+        if (n || e.flat) { c.fillStyle = e.rule; c.fillRect(e.x, y, e.w, 3); }
+        one(c, x.ai, e.x + pad, mid, col - pad - 20, 40, 600, e.ink);
+        const room = e.w - col - (mark ? 150 : 20) - (e.flat ? 0 : 36);
+        one(c, names(x.brands), e.x + col + 24, mid, room, 60, 800, e.ink);
+        if (mark) { c.fillStyle = e.rule; c.fillRect(e.x + e.w - 142, y, 3, h); if (lead) stamp(c, e.x + e.w - 71, mid, 44, mark); }
+      });
+      if (mark) { c.fillStyle = e.rule; c.fillRect(e.x + col, e.y, 3, e.h); }
+    }
+    if (e.t === 'bars') {
+      const h = e.h / f.top.length;
+      f.top.forEach((x, n) => {
+        const y = e.y + h * n; one(c, x.name, e.x, y + h * .3, e.w - 170, 52, 800, e.ink); one(c, `${x.n}번`, e.x + e.w, y + h * .3, 160, 52, 800, e.ink, 'right');
+        c.fillStyle = e.track; c.fillRect(e.x, y + h * .58, e.w, 30); c.fillStyle = e.bar; c.fillRect(e.x, y + h * .58, e.w * x.n / f.total, 30);
+      });
+    }
+    if (e.t === 'domains') {
+      const h = e.h / 5;
+      f.domains.forEach((x, n) => { const y = e.y + h * n; if (n) { c.fillStyle = e.rule; c.fillRect(e.x, y, e.w, 2); } one(c, x.name, e.x, y + h / 2, e.w - 210, 44, 700, e.ink); one(c, `AI ${x.n}곳`, e.x + e.w, y + h / 2, 190, 36, 500, e.soft, 'right'); });
+    }
+  }
+}

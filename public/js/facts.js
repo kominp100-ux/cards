@@ -1,0 +1,72 @@
+// GenRank 답변에서 "사실"만 계산한다. 여기에는 AI가 쓰이지 않는다.
+const LABEL = {
+  'openai/gpt-6-luna': 'GPT', 'anthropic/claude-haiku-5.5': 'Claude', 'google/gemini-3.5-flash-lite': 'Gemini',
+  'serpapi/google-ai-overview': '구글 AI 개요', 'serpapi/naver-ai-mode': '네이버 AI 탭', 'serpapi/naver-ai-overview': '네이버 AI 브리핑',
+};
+const ORDER = Object.keys(LABEL);
+// 같은 브랜드가 다른 이름으로 나뉜 경우. 직접 확인한 것만 적는다.
+const ALIAS = { '메가엠지씨커피': '메가커피', '야놀자': 'NOL', '틈새라면': '팔도 틈새라면 빨계떡', '삼양 불닭볶음면 시리즈': '불닭볶음면', '스타벅스 하우스': '스타벅스 하우스 블렌드', 'Dreame X60 series': '드리미 X60 시리즈',
+  // 실제 답변에는 한글로 나오지만 데이터에는 영어로 정리된 이름
+  Osulloc: '오설록', Twinings: '트와이닝', Gucci: '구찌', Cetaphil: '세타필', Aestura: '에스트라', Romand: '롬앤', Mediheal: '메디힐', 'Patek Philippe': '파텍 필립', 'Audemars Piguet': '오데마 피게', Cartier: '까르띠에', 'Vacheron Constantin': '바쉐론 콘스탄틴',
+  'Samsung Electronics': '삼성전자', Valorant: '발로란트', Gatorade: '게토레이', Vivien: '비비안', 'Litter Robot 4': '리터로봇 4' };
+
+export const brand = (n) => { const s = n.replace(/\s*\([^)]*\)\s*$/, '').trim(); return ALIAS[s] || s; };
+export const label = (id, name) => LABEL[id] || name || id;
+const uniq = (a) => [...new Set(a)];
+
+export function computeFacts(q) {
+  const ids = new Set(q.models.map((m) => m.id));
+  const nameOf = Object.fromEntries(q.models.map((m) => [m.id, m.name]));
+  // 언급 횟수: 지금 측정하는 AI만. 이름이 나뉜 브랜드는 build-data가 주별 기록으로 정확히 합쳐 둔 값(merged)을 쓴다.
+  const count = {}, trials = {};
+  for (const c of q.cells) {
+    if (!ids.has(c.model)) continue;
+    trials[c.model] = Math.max(trials[c.model] || 0, c.trials);
+    const b = brand(c.name); (count[b] ??= {})[c.model] = Math.max(count[b][c.model] || 0, c.mentions);
+  }
+  const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
+  const total = sum(trials);
+  const mentions = Object.entries(count).map(([name, o]) => ({ name, n: q.merged[name] ?? sum(o) })).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'ko'));
+  const pop = Object.fromEntries(mentions.map((m) => [m.name, m.n]));
+
+  // 1순위: 같은 1순위가 여럿이면 모두 남긴다(공동 1순위).
+  const firsts = q.answers.filter((a) => ids.has(a.model)).map((a) => ({
+    model: a.model, ai: label(a.model, nameOf[a.model]),
+    brands: uniq(a.entities.filter((e) => e.rank === 1).map((e) => brand(e.name))).sort((x, y) => (pop[y] || 0) - (pop[x] || 0)),
+  })).filter((f) => f.brands.length).sort((a, b) => (ORDER.indexOf(a.model) + 99) % 99 - (ORDER.indexOf(b.model) + 99) % 99);
+
+  const votes = {};
+  for (const f of firsts) for (const b of f.brands) votes[b] = (votes[b] || 0) + 1;
+  const rank = Object.entries(votes).sort((a, b) => b[1] - a[1] || (pop[b[0]] || 0) - (pop[a[0]] || 0));
+  const [leader, leaderVotes] = rank[0];
+  const M = firsts.length;
+  const others = firsts.filter((f) => !f.brands.includes(leader));
+  mentions.sort((a, b) => b.n - a.n || (votes[b.name] || 0) - (votes[a.name] || 0) || a.name.localeCompare(b.name, 'ko'));
+  const kind = leaderVotes === M ? 'all' : leaderVotes > M / 2 ? 'most' : 'split';
+  const domains = {};
+  for (const a of q.answers) if (ids.has(a.model)) for (const d of uniq(a.domains)) domains[d] = (domains[d] || 0) + 1;
+
+  return {
+    slug: q.slug, question: q.text, topic: q.topic, thing: q.thing, week: q.week, M, firsts, leader, leaderVotes, others, kind,
+    distinct: rank.length, top: mentions.slice(0, 5), most: mentions.filter((m) => m.n === mentions[0].n).map((m) => m.name), total, tie: firsts.some((f) => f.brands.length > 1),
+    names: uniq([...mentions.map((m) => m.name), ...Object.keys(votes)]),
+    domains: Object.entries(domains).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([name, n]) => ({ name, n })),
+    quote: pickQuote(q, firsts, leader),
+  };
+}
+
+// 답변 원문은 고치지 않는다. 마크다운 기호와 각주 번호만 떼고, 줄이면 "…"를 붙인다.
+function pickQuote(q, firsts, leader, loose) {
+  const order = [...firsts.filter((f) => f.brands.includes(leader)), ...firsts];
+  for (const f of order) {
+    const raw = q.answers.find((a) => a.model === f.model).text;
+    const lines = raw.split(/\n+/).map((l) => l.replace(/\[([^\]]+)\]\(https?:[^)]*\)/g, '$1').replace(/\[\d+\]/g, '').replace(/\*\*|__|`/g, '').replace(/^[#>\s]*(?:[-*•]|\d+[.)])?\s*/, '').trim());
+    // 다른 브랜드를 설명하는 문장이 뽑히지 않게, 문장 앞쪽에 이 AI의 1순위가 나와야 한다.
+    const hit = lines.find((l) => l.length > (loose ? 20 : 35) && l.length < 400 && !l.includes('|') && !/https?:/.test(l) && f.brands.some((b) => { const i = l.indexOf(b); return i >= 0 && (loose || i < 20); }));
+    if (hit) return { ai: f.ai, text: hit.length > 170 ? hit.slice(0, 168).replace(/\s+\S*$/, '') + '…' : hit };
+  }
+  if (!loose) return pickQuote(q, firsts, leader, true); // 앞쪽에 없으면 문장 어디든 1순위가 나오는 줄을 쓴다
+  return null;
+}
+
+export const weekLabel = (w) => { const [y, m, d] = w.split('-'); return `${y}년 ${+m}월 ${+d}일 주 기준`; };

@@ -1,0 +1,66 @@
+// 같은 PC에서 켜진 ComfyUI와 통신한다. 데이터는 이 PC 밖으로 나가지 않는다.
+const PORTS = [8189, 8188];
+const MODELS = { text: ['gemma4_e4b_it_int8_convrot.safetensors', 'qwen_3_4b.safetensors'], clip: ['qwen_3_4b.safetensors', 'qwen_3_4b_fp8_mixed.safetensors'], unet: ['z_image_turbo_bf16.safetensors', 'z_image_turbo_int8_convrot.safetensors'], vae: ['ae.safetensors'] };
+export class LocalAI {
+  constructor() { this.base = null; }
+  // 결과: ok | blocked(켜져 있지만 우리 사이트를 막음) | off | models(모델 없음)
+  async connect() {
+    let blocked = false;
+    for (const p of PORTS) {
+      const base = `http://localhost:${p}`;
+      try {
+        const r = await fetch(base + '/system_stats', { signal: AbortSignal.timeout(60000) });
+        if (!r.ok) { blocked = true; continue; }
+        const s = await r.json(); this.base = base;
+        const [te, un, va, node] = await Promise.all([this.get('/models/text_encoders'), this.get('/models/diffusion_models'), this.get('/models/vae'), this.get('/object_info/TextGenerateV2')]);
+        const pick = (want, have) => want.find((x) => have.includes(x));
+        this.m = { text: pick(MODELS.text, te), clip: pick(MODELS.clip, te), unet: pick(MODELS.unet, un), vae: pick(MODELS.vae, va) };
+        const missing = Object.entries(this.m).filter(([, v]) => !v).map(([k]) => MODELS[k].at(-1));
+        if (!node.TextGenerateV2) missing.push('ComfyUI 최신 버전');
+        if (missing.length) { this.base = null; return { state: 'models', missing: [...new Set(missing)] }; }
+        return { state: 'ok', gpu: (s.devices[0]?.name || '').replace(/^cuda:\d+\s*/, '').split(' : ')[0], port: p };
+      } catch {
+        try { await fetch(base + '/system_stats', { mode: 'no-cors', signal: AbortSignal.timeout(3000) }); blocked = true; } catch { /* 꺼져 있음 */ }
+      }
+    }
+    return { state: blocked ? 'blocked' : 'off' };
+  }
+  async get(p) { const r = await fetch(this.base + p); if (!r.ok) throw new Error(`로컬 AI 응답 오류 ${r.status}`); return r.json(); }
+  async run(prompt, onTick = () => {}) {
+    const r = await fetch(this.base + '/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt }) });
+    if (!r.ok) throw new Error('로컬 AI가 주문을 거절했습니다: ' + (await r.text()).slice(0, 200));
+    const { prompt_id: id } = await r.json(); const t = Date.now();
+    for (;;) {
+      await new Promise((s) => setTimeout(s, 500)); const sec = Math.round((Date.now() - t) / 1000); onTick(sec);
+      const h = (await this.get('/history/' + id))[id];
+      if (h?.status?.status_str === 'error') throw new Error(h.status.messages?.find((m) => m[0] === 'execution_error')?.[1]?.exception_message || '로컬 AI 실행 오류');
+      if (h) return h.outputs;
+      if (sec > 600) throw new Error('10분이 지나도 끝나지 않았습니다');
+    }
+  }
+  async text(prompt, system, onTick) {
+    const o = await this.run({
+      1: { class_type: 'CLIPLoader', inputs: { clip_name: this.m.text, type: this.m.text.startsWith('qwen') ? 'lumina2' : 'stable_diffusion', device: 'default' } },
+      2: { class_type: 'PrimitiveStringMultiline', inputs: { value: system } },
+      3: { class_type: 'TextGenerateV2', inputs: { clip: ['1', 0], prompt, system_prompt: ['2', 0], max_length: 120, thinking: false, use_default_template: true, mtp: 'off', sampling_mode: 'on', 'sampling_mode.temperature': 0.6, 'sampling_mode.top_k': 40, 'sampling_mode.top_p': 0.92, 'sampling_mode.min_p': 0.05, 'sampling_mode.repetition_penalty': 1.05, 'sampling_mode.presence_penalty': 0, 'sampling_mode.seed': Math.floor(Math.random() * 1e12) } },
+      4: { class_type: 'PreviewAny', inputs: { source: ['3', 0] } },
+    }, onTick);
+    return o[4].text[0];
+  }
+  async image(prompt, onTick) {
+    const o = await this.run({
+      1: { class_type: 'CLIPLoader', inputs: { clip_name: this.m.clip, type: 'lumina2', device: 'default' } },
+      2: { class_type: 'UNETLoader', inputs: { unet_name: this.m.unet, weight_dtype: 'default' } },
+      3: { class_type: 'VAELoader', inputs: { vae_name: this.m.vae } },
+      4: { class_type: 'CLIPTextEncode', inputs: { clip: ['1', 0], text: prompt } },
+      5: { class_type: 'ConditioningZeroOut', inputs: { conditioning: ['4', 0] } },
+      6: { class_type: 'EmptySD3LatentImage', inputs: { width: 832, height: 1040, batch_size: 1 } },
+      7: { class_type: 'ModelSamplingAuraFlow', inputs: { model: ['2', 0], shift: 3 } },
+      8: { class_type: 'KSampler', inputs: { model: ['7', 0], positive: ['4', 0], negative: ['5', 0], latent_image: ['6', 0], seed: Math.floor(Math.random() * 1e12), steps: 8, cfg: 1, sampler_name: 'res_multistep', scheduler: 'simple', denoise: 1 } },
+      9: { class_type: 'VAEDecode', inputs: { samples: ['8', 0], vae: ['3', 0] } },
+      10: { class_type: 'PreviewImage', inputs: { images: ['9', 0] } },
+    }, onTick);
+    const i = o[10].images[0];
+    return (await fetch(`${this.base}/view?${new URLSearchParams({ filename: i.filename, subfolder: i.subfolder, type: i.type })}`)).blob();
+  }
+}

@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>카드뉴스 실험실</title>
+<meta name="description" content="여러 AI가 먼저 꼽은 브랜드를 인스타용 카드뉴스 5장으로 만듭니다. 데이터 출처: GenRank.com">
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>카드뉴스 실험실</h1>
+  <p>여러 AI가 먼저 꼽은 브랜드를 카드 5장으로 만듭니다.</p>
+</header>
+
+<section id="pick" aria-labelledby="h-find">
+  <h2 id="h-find">소재 찾기</h2>
+  <form id="find" role="search" class="row"><label for="findText" class="grow">어떤 소재로 만들까요? <input type="search" id="findText" maxlength="40" placeholder="예: 치킨, 러닝화, 웹툰" autocomplete="off" enterkeyhint="search"></label><button id="findGo" class="main">검색</button></form>
+  <p id="findNote" class="soft" role="status"></p>
+  <ul id="findList" aria-label="찾은 소재"></ul>
+
+  <h2 id="h-in">소재 자동으로 받기</h2>
+  <p class="soft">관심 분야에서 카드로 만들 만한 이야기만 골라 옵니다.</p>
+  <div id="fields" class="chips small" role="group" aria-label="관심 분야"></div>
+  <button id="collect" class="main wide">지금 모으기</button>
+  <div class="times"><span id="timesLabel">매일 자동으로 모을 시간</span><div id="times" class="chips small" role="group" aria-labelledby="timesLabel"></div>
+    <div class="row"><label for="newTime" class="grow">시간 추가 <input type="time" id="newTime" value="09:00"></label><button id="addTime">추가</button></div>
+    <p class="soft" id="timeNote"></p></div>
+  <p id="inNote" role="status"></p>
+  <ul id="inbox" aria-label="모아 온 소재"></ul>
+
+  <h2 id="h-topic">준비된 예시</h2>
+  <div id="topics" class="chips" role="radiogroup" aria-labelledby="h-topic"></div>
+  <p id="question"></p>
+</section>
+
+<main aria-label="카드 미리보기">
+  <div id="cards" tabindex="0" aria-label="카드, 옆으로 넘겨 보기"></div>
+  <div class="bar">
+    <button id="save" class="main">카드 저장</button>
+    <button id="caption">게시글 문구 복사</button>
+    <span id="done" role="status"></span>
+  </div>
+  <p class="src">출처: GenRank.com, <span id="week"></span>. AI의 답변을 모은 것이며 특정 브랜드를 추천하지 않습니다.</p>
+</main>
+
+<div id="controls">
+  <section aria-labelledby="h-tpl">
+    <h2 id="h-tpl">템플릿</h2>
+    <div id="templates" role="radiogroup" aria-labelledby="h-tpl"></div>
+    <div class="row"><button id="tplCopy">이 템플릿 고쳐서 만들기</button><button id="tplBlank">빈 템플릿 만들기</button></div>
+    <div class="row" id="tplMine" hidden><button id="tplEdit">편집</button><button id="tplExport">파일로 저장</button><button id="tplDelete">삭제</button></div>
+    <label class="link" for="tplImport">템플릿 파일 불러오기<input type="file" id="tplImport" accept=".json,application/json"></label>
+    <div class="row">
+      <label for="accent">강조색 <input type="color" id="accent"></label>
+      <label for="account" class="grow">계정 이름 <input type="text" id="account" placeholder="@my_account" maxlength="24" autocomplete="off"></label>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-make">
+    <h2 id="h-make">문구와 그림</h2>
+    <div class="seg" id="seg" role="radiogroup" aria-labelledby="h-make">
+      <label><input type="radio" name="mode" value="example" checked><span>준비된 예시</span></label>
+      <label><input type="radio" name="mode" value="local"><span>내 PC의 AI로 새로 만들기</span></label>
+    </div>
+
+    <p id="exnote">로컬 AI로 미리 만들어 둔 문구와 그림입니다. 문구는 아래에서 바로 고칠 수 있습니다.</p>
+
+    <div id="local" hidden>
+      <div id="offline">
+        <ol>
+          <li><a href="local-ai/start-local-ai.bat" download>로컬 AI 켜기 파일</a>을 받아 더블클릭합니다. 윈도우 PC와 <a href="https://www.comfy.org/download" target="_blank" rel="noopener">ComfyUI</a>가 필요합니다.</li>
+          <li>검은 창에 "준비됐습니다"가 나오면 아래 버튼을 누릅니다. 브라우저가 물으면 허용을 누르세요.</li>
+        </ol>
+        <button id="connect" class="main">연결하기</button>
+      </div>
+      <div id="online" hidden>
+        <button id="both" class="main">문구와 그림 만들기</button>
+        <div class="row"><button id="copyOnly">문구만 다시</button><button id="imgOnly">그림만 다시</button></div>
+      </div>
+      <p id="status" role="status"></p>
+    </div>
+
+    <label for="title">표지 제목 <textarea id="title" rows="2" maxlength="60"></textarea></label>
+    <label for="sub">보조 문장 <input type="text" id="sub" maxlength="70" autocomplete="off"></label>
+    <details id="lines"><summary>장별 제목과 요점 고치기</summary><div id="linesBox"></div></details>
+    <label for="scene" id="scenebox" hidden>그림 설명 (영어) <textarea id="scene" rows="2" maxlength="300"></textarea></label>
+  </section>
+</div>
+
+<dialog id="editor" aria-label="템플릿 편집기">
+  <div class="ebar">
+    <label for="edName">템플릿 이름 <input type="text" id="edName" maxlength="20" autocomplete="off"></label>
+    <button id="edUndo">되돌리기</button><button id="edCancel">취소</button><button id="edSave" class="main">저장하고 쓰기</button>
+  </div>
+  <div class="ebody">
+    <div class="tools">
+      <section><h2>칸 넣기</h2><p>누르면 카드 가운데에 들어갑니다. 끌어서 옮기세요.</p><div id="edSlots" class="chips"></div></section>
+      <section id="edProps"></section>
+      <section><h2>이 장의 이야기</h2><label for="edSay">장 제목과 요점에 넣을 내용 <select id="edSay"></select></label></section>
+      <section><h2>이 장의 배경</h2>
+        <div class="row"><label for="edBg">배경색 <input type="color" id="edBg"></label><label class="file" for="edImg">배경 그림 올리기<input type="file" id="edImg" accept="image/png,image/jpeg,image/webp"></label></div>
+        <div class="row"><button id="edImgOff">배경 그림 빼기</button><button id="edBgAll">모든 장에 같은 배경</button></div>
+        <p>미리캔버스 같은 곳에서 만든 그림을 올릴 수 있습니다. 1080×1350 크기가 딱 맞습니다.</p>
+      </section>
+    </div>
+    <div class="stagebox"><div id="edStage"><canvas id="edCanvas"></canvas><div id="edOver"></div></div></div>
+  </div>
+  <div class="pages"><div id="edPages"></div>
+    <div class="pbtn"><button id="pgAdd">장 추가</button><button id="pgCopy">이 장 복사</button><button id="pgLeft" aria-label="이 장을 앞으로">◀ 앞으로</button><button id="pgRight" aria-label="이 장을 뒤로">뒤로 ▶</button><button id="pgDel">이 장 삭제</button></div>
+  </div>
+</dialog>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

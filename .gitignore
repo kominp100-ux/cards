@@ -1,0 +1,10 @@
+.env
+docs/
+.venv/
+/data/
+__pycache__/
+.local/
+node_modules/
+.wrangler/
+.dev.vars
+spec.md

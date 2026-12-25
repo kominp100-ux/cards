@@ -1,0 +1,40 @@
+{
+  "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
+  "name": "cards",
+  "main": "server/worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./public/",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/api/*",
+      "/local-ai/*"
+    ]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "cardnews-lab",
+      "database_id": "1ed9e827-040d-488d-b53a-98cb9be2d497"
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "RATE",
+      "namespace_id": "1001",
+      "simple": {
+        "limit": 60,
+        "period": 60
+      }
+    }
+  ],
+  "triggers": {
+    "crons": [
+      "0 18 * * *"
+    ]
+  },
+  "observability": {
+    "enabled": true
+  }
+}

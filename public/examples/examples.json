@@ -1,0 +1,44 @@
+{
+ "restaurant-brands-best-general": {
+  "week": "2026-12-20",
+  "title": "AI 5곳은 BBQ, 네이버 AI 탭은 bhc",
+  "sub": "치킨 프랜차이즈 순위 AI에 물어보니",
+  "image": "crispy golden Korean fried chicken pieces on a plate",
+  "model": "qwen_3_4b.safetensors"
+ },
+ "cafes-best-general": {
+  "week": "2026-12-20",
+  "title": "AI 6곳 모두 첫 답에 메가커피",
+  "sub": "카페 프랜차이즈 물었더니 전부 같은 이름",
+  "image": "a tall iced americano in a clear plastic cup with a straw",
+  "model": "qwen_3_4b.safetensors"
+ },
+ "travel-booking-best-general": {
+  "week": "2026-12-20",
+  "title": "AI 5곳은 NOL, Claude만 달랐다",
+  "sub": "숙박 예약 앱에 AI 6곳 물어봤다",
+  "image": "a neatly made hotel bed with white pillows and a small suitcase beside it",
+  "model": "qwen_3_4b.safetensors"
+ },
+ "food-instant-best-spicy-ramen": {
+  "week": "2026-12-20",
+  "title": "AI끼리도 매운 라면 의견이 갈렸다",
+  "sub": "불닭볶음면 두 번 나왔다",
+  "image": "a steaming bowl of spicy red ramen noodles with chopsticks",
+  "model": "qwen_3_4b.safetensors"
+ },
+ "food-coffee-best-capsule-coffee": {
+  "week": "2026-12-20",
+  "title": "AI끼리도 캡슐 커피 의견이 갈렸다",
+  "sub": "아르페지오 가장 많아",
+  "image": "small aluminium coffee capsules next to a cup of espresso",
+  "model": "qwen_3_4b.safetensors"
+ },
+ "home-vacuums-best-robot-vacuum": {
+  "week": "2026-12-20",
+  "title": "AI끼리도 물걸레 로봇 청소기 의견 갈렸다",
+  "sub": "로보락 S10 MaxV Ultra 두 곳 나왔다",
+  "image": "a round white robot vacuum cleaner on a wooden floor",
+  "model": "qwen_3_4b.safetensors"
+ }
+}

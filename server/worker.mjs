@@ -1,0 +1,23 @@
+// Cloudflare에서 도는 서버. 화면 파일은 ASSETS가, 데이터 저장은 D1이 맡는다.
+import { api, BAT, batFor } from './api.mjs';
+const d1 = (db) => ({
+  get: (k) => db.prepare('SELECT v FROM kv WHERE k = ?').bind(k).first('v').then((v) => (v ? JSON.parse(v) : null)),
+  put: (k, v, w = '') => db.prepare('INSERT INTO kv (k, v, w) VALUES (?1, ?2, ?3) ON CONFLICT (k) DO UPDATE SET v = ?2, w = ?3').bind(k, JSON.stringify(v), w).run(),
+  many: async (ks) => new Map((await db.prepare(`SELECT k, v, w FROM kv WHERE k IN (${ks.map(() => '?')})`).bind(...ks).all()).results.map((r) => [r.k, r])),
+  add: (k, n) => db.prepare('INSERT INTO counts (k, n) VALUES (?1, ?2) ON CONFLICT (k) DO UPDATE SET n = n + ?2 RETURNING n').bind(k, n).first('n'),
+});
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    if (url.pathname.startsWith('/api/')) {
+      // 방문자 주소는 저장하지 않는다. 날마다 달라지는 짧은 표식으로 바꿔 횟수만 센다.
+      const ip = req.headers.get('cf-connecting-ip') || '', h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(new Date().toISOString().slice(0, 10) + ip + env.GENRANK_API_KEY)), who = [...new Uint8Array(h).slice(0, 8)].map((x) => x.toString(16).padStart(2, '0')).join('');
+      return api(req, { key: env.GENRANK_API_KEY, store: d1(env.DB), who, allow: env.RATE && (async () => (await env.RATE.limit({ key: who })).success) });
+    }
+    const r = await env.ASSETS.fetch(req);
+    if (url.pathname !== BAT || r.status !== 200 || req.method !== 'GET') return r;
+    return new Response(batFor(await r.arrayBuffer(), url.origin), { headers: { 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment; filename="start-local-ai.bat"', 'Cache-Control': 'no-store' } });
+  },
+  // 하루 한 번, 지난 횟수 기록을 지운다
+  async scheduled(e, env) { await env.DB.prepare("DELETE FROM counts WHERE k LIKE 'who-%' AND k < ?").bind('who-' + new Date(Date.now() - 864e5).toISOString().slice(0, 10)).run(); },
+};
