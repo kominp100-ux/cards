@@ -6,7 +6,7 @@ import { renderPage, loadBg } from './render.js';
 import { openEditor } from './editor.js';
 import { allTemplates, putTemplate, removeTemplate } from './store.js';
 import { storyOf, sayOf, picsOf, SAY } from './story.js';
-import { startInbox } from './inbox.js';
+import { startInbox, made } from './inbox.js';
 
 const $ = (id) => document.getElementById(id), KEY = 'cardnews:v1';
 const saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
@@ -26,14 +26,20 @@ const loadImg = (src) => new Promise((ok, no) => { const i = new Image(); i.onlo
 
 // 자동으로 모은 소재는 준비된 예시가 없으므로 항상 로컬 방식이다
 const found = {}, modeOf = (slug) => (found[slug] ? 'local' : S.mode);
+// 그림을 다시 만들어도 전 그림을 남긴다. pics: [{ image: 그림 설명, blob 또는 src, moreBlobs, img, more }], at: 지금 보는 것
+const KEEP = 5, imgOf = async (b) => { const u = URL.createObjectURL(b); try { return await loadImg(u); } finally { URL.revokeObjectURL(u); } };
+async function openPic(w, n) {
+  const p = w.pics[n]; if (!p.img) { const more = {}; for (const [k, b] of Object.entries(p.moreBlobs || {})) more[k] = await imgOf(b); p.more = more; p.img = await (p.blob ? imgOf(p.blob) : loadImg(p.src)); }
+  w.at = n; w.img = p.img; w.blob = p.blob; w.more = p.more; w.moreBlobs = p.moreBlobs; if (p.image) w.image = p.image;
+}
 // 소재마다, 방식(예시/로컬)마다 작업 내용을 따로 보관한다
 const work = (slug = S.slug, mode = modeOf(slug)) => (S.work[slug + mode] ??= (() => {
   const base = { ...baseCopy(facts[slug]), edits: {}, more: {}, moreBlobs: {} }, ex = examples[slug]?.week === facts[slug].week ? examples[slug] : null;
   if (mode === 'local') {
     const old = found[slug]?.work, w = { ...base, ...(old && { title: old.title, sub: old.sub, image: old.image, edits: old.edits || {} }), img: null };
-    for (const [k, b] of Object.entries(old?.more || {})) { const u = URL.createObjectURL(b); w.moreBlobs[k] = b; loadImg(u).then((i) => { w.more[k] = i; if (w === work()) draw(); }).catch(() => {}).finally(() => URL.revokeObjectURL(u)); }
-    if (old?.blob) { const u = URL.createObjectURL(old.blob); loadImg(u).then((i) => { w.img = i; w.blob = old.blob; if (w === work()) draw(); }).catch(() => {}).finally(() => URL.revokeObjectURL(u)); }
-    else if (found[slug]) { const src = pictureOf(found[slug]); if (src) loadImg(src).then((i) => { w.img ??= i; if (w === work()) draw(); }).catch(() => {}); }
+    w.pics = old?.pics ? old.pics.map((p) => ({ ...p, more: {} })) : old?.blob ? [{ image: old.image, blob: old.blob, moreBlobs: old.more || {}, more: {} }] : []; w.at = Math.min(old?.at ?? 0, w.pics.length - 1);
+    if (w.pics.length) openPic(w, w.at).then(() => { if (w === work()) draw(); }).catch(() => {});
+    else if (found[slug]) { w.src = pictureOf(found[slug]); if (w.src) loadImg(w.src).then((i) => { w.img ??= i; if (w === work()) draw(); }).catch(() => {}); }
     return w;
   }
   const w = { ...base, ...(ex && { title: ex.title, sub: ex.sub, image: ex.image }), img: null };
@@ -57,7 +63,7 @@ function sync() {
   document.querySelectorAll('#topics button').forEach((b) => b.setAttribute('aria-checked', b.dataset.slug === S.slug));
   $('question').textContent = `"${f.question}"라고 AI ${f.M}곳에 물은 답`; $('week').textContent = weekLabel(f.week);
   $('title').value = w.title; $('sub').value = w.sub; $('scene').value = w.image; $('accent').value = accent();
-  const local = modeOf(S.slug) === 'local'; $('local').hidden = $('scenebox').hidden = !local; $('exnote').hidden = local; $('seg').hidden = !!found[S.slug]; inbox?.mark(S.slug); showLines(); draw();
+  const local = modeOf(S.slug) === 'local'; $('local').hidden = $('scenebox').hidden = !local; $('exnote').hidden = local; $('seg').hidden = !!found[S.slug]; inbox?.mark(S.slug); showLines(); picNav(); draw();
 }
 // 템플릿이 쓰는 장 제목과 요점만 고칠 수 있게 보여준다
 function showLines() {
@@ -94,7 +100,13 @@ document.querySelectorAll('[name=mode]').forEach((r) => { r.onchange = () => { S
 
 // --- 로컬 AI ---
 const say = (m, bad) => { $('status').textContent = m; $('status').classList.toggle('bad', !!bad); };
-const lock = (on) => { S.busy = on; for (const id of ['connect', 'both', 'copyOnly', 'imgOnly']) $(id).disabled = on; };
+const lock = (on) => { S.busy = on; for (const id of ['connect', 'both', 'copyOnly', 'imgOnly']) $(id).disabled = on; picNav(); };
+function picNav() {
+  const w = S.slug && modeOf(S.slug) === 'local' ? work() : null, n = w?.pics.length || 0; $('picNav').hidden = n < 2; if (n < 2) return;
+  $('picNo').textContent = `그림 ${w.at + 1} / ${n}`; $('picPrev').disabled = S.busy || w.at < 1; $('picNext').disabled = S.busy || w.at >= n - 1;
+}
+const turn = (d) => async () => { if (S.busy) return; const slug = S.slug, w = work(slug, 'local'), n = w.at + d; if (!w.pics[n]) return; try { await openPic(w, n); } catch { return say('그림을 불러오지 못했습니다.', true); } if (S.slug === slug) sync(); await inbox.save(slug, w); };
+$('picPrev').onclick = turn(-1); $('picNext').onclick = turn(1);
 $('connect').onclick = async () => {
   lock(true); say('찾는 중입니다. 브라우저가 물으면 허용을 눌러 주세요.');
   const r = await ai.connect().catch((e) => ({ state: 'error', e })); lock(false);
@@ -122,11 +134,16 @@ async function makeCopy(slug, w) {
 }
 async function makeImage(w) {
   if (!w.image.trim()) throw new Error('그림 설명이 비어 있습니다. 문구를 먼저 만들거나 직접 적어 주세요.');
-  const t = tpl(), pics = picsOf(t); w.more = {}; w.moreBlobs = {}; // 템플릿이 쓰는 그림 수만큼 그린다
-  for (const [n, pic] of pics.entries()) {
-    const b = await ai.image(imagePrompt(w.image, t.look, pic), (s) => say(`그림을 그리는 중 (${pics.length}장 중 ${n + 1}번째, ${s}초). 한 장에 1분쯤 걸립니다.`)), u = URL.createObjectURL(b), i = await loadImg(u); URL.revokeObjectURL(u);
-    if (pic === 1) { w.img = i; w.blob = b; } else { w.more[pic] = i; w.moreBlobs[pic] = b; } if (w === work()) draw();
-  }
+  const t = tpl(), pics = picsOf(t), p = { image: w.image, img: null, blob: null, more: {}, moreBlobs: {} }; // 템플릿이 쓰는 그림 수만큼 그린다
+  if (!w.pics.length && (w.img || w.src)) { w.pics.push({ image: '', src: w.src, blob: w.blob || null, img: w.img, more: w.more, moreBlobs: w.moreBlobs }); w.at = 0; }
+  try {
+    for (const [n, pic] of pics.entries()) {
+      const b = await ai.image(imagePrompt(w.image, t.look, pic), (s) => say(`그림을 그리는 중 (${pics.length}장 중 ${n + 1}번째, ${s}초). 한 장에 1분쯤 걸립니다.`)), i = await imgOf(b);
+      if (pic === 1) { p.img = i; p.blob = b; } else { p.more[pic] = i; p.moreBlobs[pic] = b; }
+      w.img = p.img || w.img; w.blob = p.blob; w.more = p.more; w.moreBlobs = p.moreBlobs; if (w === work()) draw();
+    }
+  } catch (e) { if (w.pics.length) { await openPic(w, w.at); w.image = p.image; if (w === work()) draw(); } throw e; } // 도중에 실패하면 전 그림으로 돌려놓는다
+  p.img ??= w.img; w.pics.push(p); if (w.pics.length > KEEP) w.pics.splice(w.pics[0].src ? 1 : 0, 1); w.at = w.pics.length - 1;
 }
 const job = (fn) => async () => {
   if (S.busy) return; const slug = S.slug, w = work(slug, 'local'); lock(true);
@@ -173,7 +190,7 @@ inbox = await startInbox({
   make(id) {
     if (S.busy) return say('지금 만드는 카드가 끝나면 다시 눌러 주세요.', true);
     S.slug = id; sync(); $('cards').scrollTo({ left: 0 }); if (innerWidth < 960) document.querySelector('main').scrollIntoView({ behavior: 'smooth' });
-    if (found[id].work?.blob) return say('전에 만든 카드입니다. 다시 만들 수도 있습니다.');
+    if (made(found[id].work)) return say('전에 만든 카드입니다. 다시 만들 수도 있습니다.');
     if (ai.base) return $('both').click();
     say('템플릿에 내용과 준비된 그림을 넣었습니다. 이대로 저장해도 되고, 로컬 AI를 연결하면 문구와 그림을 새로 만들어 줍니다.');
   },

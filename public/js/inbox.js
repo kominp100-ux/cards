@@ -2,6 +2,8 @@
 import { allItems, putItems, removeItems } from './store.js';
 import { choose as pickBest, judge, usable, splitNames, cardNames } from './pick.js';
 const $ = (id) => document.getElementById(id), KEY = 'cardnews:collect', MAX = 30;
+// 로컬 AI로 그림을 만든 적이 있는지
+export const made = (w) => !!(w?.blob || w?.pics?.some((p) => p.blob));
 const read = () => { try { return { fields: ['eat', 'food'], times: [], last: 0, seen: [], week: '', ...JSON.parse(localStorage.getItem(KEY)) }; } catch { return { fields: ['eat', 'food'], times: [], last: 0, seen: [], week: '' }; } };
 const write = (o) => { try { localStorage.setItem(KEY, JSON.stringify({ ...read(), ...o })); } catch { /* 저장 못 해도 동작은 한다 */ } };
 const node = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
@@ -26,7 +28,7 @@ export async function startInbox(app) {
 
   function show() {
     $('inbox').replaceChildren(...items.map((x) => {
-      const make = node('button', { type: 'button', className: 'main', textContent: x.work?.blob ? '다시 보기' : '제작' }), del = node('button', { type: 'button', textContent: '지우기' }), li = node('li', {}, node('small', { textContent: `${clock(x.at)}${x.auto ? ' 자동' : x.picked ? ' 검색' : ''} · ${x.reason} · ${names[x.field] || ''}` }), node('strong', { textContent: x.work?.title || app.title(x.id) }), node('span', { textContent: x.q.text }), node('div', { className: 'pick' }, make, del));
+      const make = node('button', { type: 'button', className: 'main', textContent: made(x.work) ? '다시 보기' : '제작' }), del = node('button', { type: 'button', textContent: '지우기' }), li = node('li', {}, node('small', { textContent: `${clock(x.at)}${x.auto ? ' 자동' : x.picked ? ' 검색' : ''} · ${x.reason} · ${names[x.field] || ''}` }), node('strong', { textContent: x.work?.title || app.title(x.id) }), node('span', { textContent: x.q.text }), node('div', { className: 'pick' }, make, del));
       if (x.id === current) li.setAttribute('aria-current', 'true');
       make.ariaLabel = `${x.q.topic} ${make.textContent}`; del.ariaLabel = `${x.q.topic} 지우기`;
       make.onclick = () => { if (x.fresh) { x.fresh = false; putItems([x]).catch(() => {}); badge(); } app.make(x.id); };
@@ -127,6 +129,6 @@ const from = s.fields.map((f) => names[f]).filter(Boolean).join(' / '), run = s.
 
   return {
     mark(id) { current = id; [...$('inbox').children].forEach((li, i) => (items[i]?.id === id ? li.setAttribute('aria-current', 'true') : li.removeAttribute('aria-current'))); },
-    async save(id, w) { const x = items.find((y) => y.id === id); if (!x) return; x.work = { title: w.title, sub: w.sub, image: w.image, blob: w.blob || null, more: w.moreBlobs || {}, edits: w.edits }; await putItems([x]).catch(() => {}); show(); },
+    async save(id, w) { const x = items.find((y) => y.id === id); if (!x) return; x.work = { title: w.title, sub: w.sub, image: w.image, edits: w.edits, at: w.at, pics: (w.pics || []).map(({ image, src, blob, moreBlobs }) => ({ image, src, blob, moreBlobs })) }; await putItems([x]).catch(() => {}); show(); },
   };
 }

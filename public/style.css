@@ -70,3 +70,4 @@ input[type=color]{display:block;width:64px;height:48px;margin-top:6px;padding:4p
 #find{align-items:end;margin-top:10px}#find .main{flex:none;padding:0 22px}#findText{height:46px;font-size:16px}#findNote.bad{color:#a5142a}#findNote:not(:empty){margin-top:10px}
 #findList{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}#findList button{width:100%;height:auto;min-height:56px;display:grid;gap:2px;padding:10px 14px;text-align:left;border-color:var(--line)}#findList button:hover{border-color:var(--ink)}#findList strong{font-size:16px;font-weight:800}#findList span{font-size:14px;font-weight:400;color:var(--soft)}
 #h-in{margin-top:34px}
+#picNav{align-items:center}#picNo{white-space:nowrap;font-variant-numeric:tabular-nums}#picNav button:disabled{opacity:.4;cursor:default}
