@@ -35,7 +35,7 @@ GENRANK_API_KEY=발급받은_키
 npm run dev
 ```
 
-http://localhost:8787 을 엽니다. 로컬 AI를 쓰려면 사이트에서 "로컬 AI 켜기 파일"을 받아 실행합니다(윈도우, ComfyUI 필요).
+http://localhost:8787 을 엽니다. 로컬 AI를 쓰려면 사이트에서 "로컬 AI 켜기 파일"을 받아 실행합니다(윈도우, ComfyUI 필요). 윈도우가 막으면 파일 속성에서 "차단 해제"에 체크합니다.
 
 ## 글꼴
 
