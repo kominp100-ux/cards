@@ -2,6 +2,7 @@
 import { storyOf } from './story.js';
 import { weekLabel } from './facts.js';
 import { changeTitle, changeStory } from './change.js';
+import { flatTitle, traceStory, kindOf, mix, NOTE } from './trace.js';
 export const GENRANK = 'https://www.genrank.com/ko-kr/q/';
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const link = (slug, text) => `<a href="${GENRANK}${esc(slug)}" target="_blank" rel="noopener">${esc(text)}</a>`;
@@ -16,28 +17,36 @@ export function changeHtml(c) {
 <p class="from">빨간 글씨가 지난주와 달라진 답입니다. AI는 같은 질문에도 답이 흔들릴 수 있으니, 인기나 판매량이 바뀌었다는 뜻은 아닙니다.</p><p class="from">GenRank 주별 기록에 있는 상위 10개 이름으로 견줬습니다.${c.skip?.length ? ` 그 밖의 이름을 먼저 꼽은 AI(${esc(c.skip.join(', '))})는 뺐습니다.` : ''}</p><p class="from">${esc(weekLabel(c.week))}, ${link(c.slug, 'GenRank의 주별 답변')}</p></section>
 `;
 }
+// 근거를 따라간 소재: AI가 답에 적은 글을 그대로 보여 준다
+const out = (r) => (/^https?:\/\//.test(r.u) ? `<a href="${esc(r.u)}" target="_blank" rel="noopener nofollow ugc">${esc(r.t)}</a>` : esc(r.t));
+export function traceHtml(f) {
+  const t = f.trace, s = traceStory(t, f), list = t.kind === 'same' ? [t] : t.reads;
+  return `<section class="trace"><h3>${esc(s.first.head)}</h3>${t.kind === 'same' ? `<p class="from">근거로 든 AI: ${esc(t.ais.join(', '))}</p>` : ''}<ol>${list.map((r) => `<li>${out(r)} <span>${esc(kindOf(r.d) === '그 밖의 사이트' ? r.d : kindOf(r.d))}</span></li>`).join('')}</ol>
+<h3>${esc(s.top.head)}</h3><ul>${t.kinds.map((k) => `<li>${esc(k.name)} <span>${k.n}개</span></li>`).join('')}</ul><p class="from">${esc(NOTE)}</p><p class="from">${esc(weekLabel(f.week))}, ${link(f.slug, 'GenRank의 인용 출처')}</p></section>
+`;
+}
 // 찾아 둔 소재 한 줄. 자바스크립트가 없어도 소재 주소로 열린다
-export const lineOf = (x) => (x.from ? `${x.kind === 'lead' ? '가장 많이 꼽힌 답이 한 주 만에' : `${x.ai}의 답이 3주 만에`}: ${x.from} → ${x.to}` : x.title);
-export const topicHtml = (x, line, fresh) => `<li><a href="/q/${esc(x.slug)}" data-slug="${esc(x.slug)}"><strong>${esc(x.topic)}${fresh ? ' <em>새 소재</em>' : ''}</strong><span>${esc(line)}</span><b class="go">제작</b></a></li>`;
+export const lineOf = (x) => x.line || (x.from ? `${x.kind === 'lead' ? '가장 많이 꼽힌 답이 한 주 만에' : `${x.ai}의 답이 3주 만에`}: ${x.from} → ${x.to}` : x.title);
+export const topicHtml = (x, line, fresh) => `<li><a href="/q/${esc(x.slug)}" data-slug="${esc(x.slug)}"><strong>${esc(x.topic)}${fresh ? ' <em>새 소재</em>' : ''}</strong><span>${esc(line)}</span><b class="go">제작</b></a><a class="origin" href="${GENRANK}${esc(x.slug)}" target="_blank" rel="noopener" aria-label="${esc(x.topic)} GenRank.com에서 보기">GenRank.com에서 보기</a></li>`;
 export const NEWS = 5;
 export function newsHtml(ch, max = NEWS) {
   if (!ch?.list?.length) return '';
   const next = new Date(Date.parse(ch.week) + 6048e5).toISOString().slice(0, 10);
   return `<details class="fold" id="foldNews" open><summary><h2 id="h-news">찾아 둔 소재 <span id="newsN"></span></h2></summary>
 <p class="soft">매주 질문 ${ch.checked}개를 살펴 카드로 만들 만한 것을 골라 둡니다. 제작을 누르면 내 템플릿에 바로 채워집니다.</p>
-<ul>${ch.list.slice(0, max).map((c) => topicHtml(c, lineOf(c))).join('')}</ul>
+<ul>${mix(ch).slice(0, max).map((c) => topicHtml(c, lineOf(c))).join('')}</ul>
 <p class="next">${md(ch.week)} 주 소재입니다. 다음 소재는 <b>${md(next)} 일요일</b>에 나옵니다. <a href="sunday.ics" download>일요일 알림을 내 달력에 넣기</a></p></details>`;
 }
 
 // f: computeFacts 결과, exact: 이름이 나뉜 브랜드까지 정확히 센 경우에만 횟수를 적는다
 export function readHtml(f, title, exact = true) {
-  const s = storyOf({ ...f, change: null }), most = Math.max(...f.top.map((t) => t.n)), odd = new Set(f.others.map((x) => x.ai));
+  const s = storyOf({ ...f, change: null, trace: null }), most = Math.max(...f.top.map((t) => t.n)), odd = new Set(f.others.map((x) => x.ai));
   const from = (t) => `<p class="from">${esc(weekLabel(f.week))}, ${link(f.slug, t)}</p>`;
   return `<details><summary>이 카드의 근거 보기</summary>
-<h2>${esc(title)}</h2>
+<h2>${esc(title.replace(/\n/g, ' '))}</h2>
 <p class="soft">카드에 담긴 내용과 근거입니다. 숫자와 이름은 AI가 아니라 코드가 GenRank 데이터에서 계산했습니다.</p>
 <div class="proof">
-<section><h3>${esc(s.first.head)}</h3><table><caption>AI ${f.M}곳이 먼저 꼽은 이름</caption><tbody>${f.firsts.map((x) => `<tr${odd.has(x.ai) && f.kind !== 'split' ? ' class="odd"' : ''}><th scope="row">${esc(x.ai)}</th><td>${esc(x.brands.join(', '))}</td></tr>`).join('')}</tbody></table>${from('GenRank의 AI별 답변')}</section>
+${f.trace ? traceHtml(f) : ''}<section><h3>${esc(s.first.head)}</h3><table><caption>AI ${f.M}곳이 먼저 꼽은 이름</caption><tbody>${f.firsts.map((x) => `<tr${odd.has(x.ai) && f.kind !== 'split' ? ' class="odd"' : ''}><th scope="row">${esc(x.ai)}</th><td>${esc(x.brands.join(', '))}</td></tr>`).join('')}</tbody></table>${from('GenRank의 AI별 답변')}</section>
 ${exact ? `<section><h3>${esc(s.top.head)}</h3><table class="bars"><caption>최근 4주 답변 ${f.total}개에 나온 횟수</caption><tbody>${f.top.map((t) => `<tr><th scope="row">${esc(t.name)}</th><td><span><i style="width:${Math.round(t.n / most * 100)}%"></i></span><b>${t.n}번</b></td></tr>`).join('')}</tbody></table>${f.top.filter((t) => t.parts?.length > 1).map((t) => `<p class="from">${esc(t.name)}: GenRank에는 ${t.parts.map(([n, c]) => `"${esc(n)}" ${c}번`).join(', ')}으로 나뉘어 있어 합쳐 셌습니다. 한 답변에 함께 나오면 한 번으로 셉니다.</p>`).join('')}${from('GenRank의 브랜드 순위')}</section>
 ` : ''}${f.quote ? `<section><h3>${esc(s.quote.head)}</h3><blockquote>${esc(f.quote.text)}</blockquote>${from('GenRank의 답변 전문')}</section>
 ` : ''}<section><h3>${esc(s.sources.head)}</h3><ul>${f.domains.map((d) => `<li>${esc(d.name)} <span>AI ${d.n}곳</span></li>`).join('')}</ul>${from('GenRank의 인용 출처')}</section>
@@ -45,5 +54,5 @@ ${exact ? `<section><h3>${esc(s.top.head)}</h3><table class="bars"><caption>최�
 ${f.change ? changeHtml(f.change) : ''}</details>`;
 }
 // 한 줄 발견: 어느 AI가 무엇을 다르게 답했는지
-export const hook = (f) => (f.change ? changeTitle(f.change) : f.kind === 'all' ? `AI ${f.M}곳 모두 ${f.leader}` : f.others.length === 1 ? `AI ${f.leaderVotes}곳은 ${f.leader}, ${f.others[0].ai}만 ${f.others[0].brands[0]}` : f.kind === 'most' ? `AI ${f.leaderVotes}곳은 ${f.leader}, 나머지는 ${[...new Set(f.others.map((x) => x.brands[0]))].join(', ')}` : f.leaderVotes === 1 ? `AI ${f.M}곳의 첫 답이 모두 달랐다` : `${f.leader} ${f.leaderVotes}곳, 나머지는 제각각`);
+export const hook = (f) => (f.trace ? flatTitle(f.trace, f.topic) : f.change ? changeTitle(f.change) : f.kind === 'all' ? `AI ${f.M}곳 모두 ${f.leader}` : f.others.length === 1 ? `AI ${f.leaderVotes}곳은 ${f.leader}, ${f.others[0].ai}만 ${f.others[0].brands[0]}` : f.kind === 'most' ? `AI ${f.leaderVotes}곳은 ${f.leader}, 나머지는 ${[...new Set(f.others.map((x) => x.brands[0]))].join(', ')}` : f.leaderVotes === 1 ? `AI ${f.M}곳의 첫 답이 모두 달랐다` : `${f.leader} ${f.leaderVotes}곳, 나머지는 제각각`);
 export const pageTitle = (topic, title) => `${title} | ${topic} 카드뉴스`;

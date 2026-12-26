@@ -1,14 +1,15 @@
 // 매주 스스로 바뀐 답을 찾는다. 10분마다 조금씩 살펴본다(무료 서버는 한 번에 10ms만 계산할 수 있다).
-import { client } from './genrank.mjs'; import { findChange, findOdd, arrange } from '../public/js/change.js';
-const STEP = 8, EARLY = 56, KEEP = 40, ODD = 60, kst = (t) => new Date(t + 9 * 36e5);
+import { client, shape } from './genrank.mjs'; import { findChange, findOdd, arrange } from '../public/js/change.js'; import { usable } from '../public/js/pick.js'; import { traceItem, pickTraces } from '../public/js/trace.js';
+const STEP = 8, EARLY = 56, KEEP = 40, ODD = 60, READ = 2, DEEP = 200, DAILY = 500, // READ: 답변 원문은 커서 한 번에 두 개만, DEEP: 인기 소재 200개의 근거만 살핀다
+  kst = (t) => new Date(t + 9 * 36e5);
 export const publish = (st) => ({ week: st.week, checked: st.checked, list: arrange(st.found).slice(0, KEEP), odd: arrange(st.odd || []).slice(0, ODD).map(({ score, ...x }) => x) });
 
 export async function watch({ key, store, week, now = Date.now() }) {
-  let st = await store.get('watch'); if (st?.week === week && st.done) return 'done';
+  let st = await store.get('watch'); if (st?.week === week && st.done) return traces({ key, store, week, now });
   const all = await store.get('watch-list'); if (!all?.length) return 'empty';
   if (st?.week !== week) st = { week, i: 0, checked: 0, found: [], done: false };
   // 일요일은 GenRank 하루 한도가 100회라 인기 소재 일부만 먼저 보고, 나머지는 월요일에 이어서 본다. 방문자가 쓸 몫을 남긴다.
-  const day = kst(now), room = (day.getUTCDay() === 0 ? EARLY : 400) - await store.add('watch-' + day.toISOString().slice(0, 10), 0), list = all.slice(st.i, st.i + Math.min(STEP, room)); if (!list.length) return 'wait';
+  const day = kst(now), room = (day.getUTCDay() === 0 ? EARLY : DAILY) - await store.add('watch-' + day.toISOString().slice(0, 10), 0), list = all.slice(st.i, st.i + Math.min(STEP, room)); if (!list.length) return 'wait';
   await store.add('watch-' + day.toISOString().slice(0, 10), list.length); const api = client(key);
   const got = await Promise.all(list.map((m) => api(`/questions/${m.slug}/history?language=ko&weeks=4`).catch((e) => e)));
   if (got.some((r) => r.status === 429)) return 'limit'; // 한도에 걸리면 다음 차례에 같은 곳부터 다시 본다
@@ -16,4 +17,24 @@ export async function watch({ key, store, week, now = Date.now() }) {
   st.i += list.length; st.done = st.i >= all.length; await store.put('watch', st);
   if ((st.checked >= EARLY - STEP && st.found.length >= 3) || st.done) await store.put('changes', publish(st)); // 새 소식이 모이기 전에는 지난 소식을 그대로 둔다
   return `${st.i}/${all.length}`;
+}
+
+// 바뀐 답을 다 찾은 뒤에 답변 원문을 받아, AI가 무엇을 보고 추천했는지 살핀다. 받은 답변은 저장해 방문자가 제작을 누를 때 그대로 쓴다.
+async function traces({ key, store, week, now }) {
+  let st = await store.get('trace'); if (st?.week === week && st.done) return 'done';
+  if (st?.week !== week) st = { week, i: 0, found: [], done: false };
+  const all = (await store.get('watch-list')).slice(0, DEEP), day = kst(now), count = 'watch-' + day.toISOString().slice(0, 10); if (day.getUTCDay() === 0) return 'wait';
+  // 계산 한도에 걸려 도중에 끊기면 여기 적어 둔 횟수만 남는다. 세 번 끊긴 소재는 건너뛴다
+  const list = all.slice(st.i, st.i + READ), tries = st.tries || 0, skip = tries >= 3; if (!skip) await store.put('trace', { ...st, tries: tries + 1 });
+  const rows = skip ? new Map() : await store.many(list.map((m) => 'q-' + m.slug)), qs = new Map(), miss = [];
+  for (const m of list) { const r = rows.get('q-' + m.slug); if (r?.w === week) qs.set(m.slug, JSON.parse(r.v)); else miss.push(m); }
+  if (miss.length && !skip) {
+    if (DAILY - await store.add(count, 0) < miss.length) { await store.put('trace', st); return 'wait'; } await store.add(count, miss.length);
+    let got; try { got = await client(key)(`/questions/results?language=ko&slugs=${miss.map((m) => m.slug)}`); } catch (e) { if (e.status === 429) await store.put('trace', st); return 'limit'; } // 한도에 걸린 것은 실패로 세지 않는다
+    for (const x of got.results) { const m = miss.find((y) => y.slug === x.question.slug); if (!m || x.week_start !== week) continue; const q = shape(x, { topic: m.topic }); qs.set(m.slug, q); await store.put('q-' + m.slug, q, week); }
+  }
+  for (const m of list) { const c = qs.has(m.slug) && usable(qs.get(m.slug))?.f.clue; if (c) st.found.push({ ...traceItem(c, m), how: c.kind }); }
+  st.tries = 0; st.i += list.length; st.done = st.i >= all.length;
+  const ch = await store.get('changes'); if (ch?.week === week) await store.put('changes', { ...ch, traces: pickTraces(st.found, new Set(ch.list.map((x) => x.slug))) });
+  await store.put('trace', st); return `근거 ${st.i}/${all.length}`;
 }

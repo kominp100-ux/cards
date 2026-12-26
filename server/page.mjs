@@ -29,8 +29,8 @@ export async function page(url, store, html, key) {
     // 첫 화면은 자료가 아직 없어도 열린다
     if (!p && !home) known = (await new Collector({ key, store }).everything()).get(slug);
   }
-  // 바뀐 답이 있는 소재는 제목과 근거에 그 이야기를 넣는다
-  if (p && attach(p.f, ch).change && !p.own) p.title = baseCopy(p.f).title;
+  // 바뀐 답이나 근거 이야기가 있는 소재는 제목과 근거에 그 이야기를 넣는다
+  if (p) attach(p.f, ch); if ((p?.f.change || p?.f.trace) && !p.own) p.title = baseCopy(p.f).title;
   const topic = p?.f.topic || known?.topic, title = p ? pageTitle(topic, hook(p.f)) : topic ? `${topic} 카드뉴스 만들기` : '없는 소재입니다';
   const desc = p ? `"${p.f.question}"라고 AI ${p.f.M}곳에 물었더니: ${p.f.firsts.map((x) => `${x.ai} ${x.brands[0]}`).join(', ')}. 내 템플릿에 넣어 카드뉴스로 저장하세요. 출처: GenRank.com` : '여러 AI의 답을 내 템플릿에 넣어 카드뉴스로 만듭니다. 출처: GenRank.com';
   const image = `${origin}/${home ? 'og.jpg' : p?.pic || 'og.jpg'}`, addr = origin + (home ? '/' : '/q/' + slug), size = image.endsWith('og.jpg') ? [1200, 630] : [832, 1040];

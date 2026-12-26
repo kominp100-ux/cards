@@ -2,6 +2,7 @@
 // 무료 서버는 한 번에 10ms만 계산할 수 있어서 일을 잘게 나눴다. 요청마다 새로 만들어 쓴다.
 // store: get(k), put(k, 값, 주), many(ks) -> Map(k -> { w: 주, v: 글자 }), add(k, n) -> 더한 값
 import { client, shape, merge } from './genrank.mjs';
+import { mix } from '../public/js/trace.js';
 
 // 의료, 건강식품, 금융, 법률은 광고 규정이 까다로워 넣지 않는다
 export const FIELDS = {
@@ -13,8 +14,8 @@ export const FIELDS = {
 };
 // 효능을 말하게 되거나 술처럼 광고 제한이 있는 주제
 const AVOID = /지루성|두피염|아토피|질환|여드름|탈모|미백|효과|주름|다이어트|저칼로리|콜라겐|영양제|유산균|비타민|홍삼|치료|통증|생리|피임|와인|맥주|소주|위스키|막걸리|하이볼|전통주|칵테일|담배|성인/;
-// 한 달 한도 10,000회를 넘지 않게 하루 300회, 한 사람은 하루 100회까지만 쓴다
-const DAY_BUDGET = 300, WHO_BUDGET = 100, DAY = 864e5;
+// 한 달 한도 10,000회를 넘지 않게 하루 250회, 한 사람은 하루 100회까지만 쓴다
+const DAY_BUDGET = 250, WHO_BUDGET = 100, DAY = 864e5;
 const kst = (t) => new Date(t + 9 * 36e5).toISOString().slice(0, 10);
 
 // "맛있는 캡슐 커피 추천해 줘" -> "맛있는 캡슐 커피"
@@ -61,7 +62,7 @@ export class Collector {
   async everything() { const m = new Map(); for (const l of Object.values(await this.indexes(Object.keys(FIELDS)))) for (const q of l) if (!m.has(q.slug)) m.set(q.slug, q); return m; }
   // 1. 서버가 매주 골라 둔 소재: 답이 바뀐 것을 먼저, 그다음 답이 갈린 것(한 AI만 다르게 답한 것 포함)
   async pool() {
-    const rows = await this.store.many(['changes', 'list']), v = (k) => (rows.has(k) ? JSON.parse(rows.get(k).v) : null), ch = v('changes'), list = v('list') || [], week = ch?.week || list[0]?.week || '', a = (ch?.list || []).map(({ slug, topic, field, kind, ai, from, to }) => ({ slug, topic, field, kind, ai, from, to })), used = new Set(a.map((x) => x.slug)), out = [...a];
+    const rows = await this.store.many(['changes', 'list']), v = (k) => (rows.has(k) ? JSON.parse(rows.get(k).v) : null), ch = v('changes'), list = v('list') || [], week = ch?.week || list[0]?.week || '', a = mix(ch).map(({ slug, topic, field, kind, ai, from, to, line }) => ({ slug, topic, field, kind, ai, from, to, line })), used = new Set(a.map((x) => x.slug)), out = [...a];
     for (const { slug, topic, field, title } of [...list.filter((x) => x.week === week), ...(ch?.odd || [])]) if (!used.has(slug)) { used.add(slug); out.push({ slug, topic, field, title }); }
     return { week, list: out };
   }

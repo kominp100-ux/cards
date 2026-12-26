@@ -113,3 +113,8 @@ header .who{font-weight:800;font-size:17px;margin-bottom:2px}
 #tplMore .soft{margin-bottom:4px}
 @media(max-width:959px){header{padding-top:16px}h1{font-size:26px;margin-bottom:2px}header p{font-size:15px;line-height:1.45}header .who{font-size:16px}#tplBox{padding-top:10px}
 main{display:flex;flex-direction:column;margin-top:4px;padding-top:4px}#question{order:1;padding-top:14px}.src{order:2}#cards figure{width:min(74vw,400px)}#cards{padding-block:14px 18px}}
+#photoBtn{margin-top:10px;min-height:44px;font-size:15px}#photoNote{font-size:14px;margin-top:6px}#photoNote:empty{display:none}#photoNote.bad{color:#a5142a;font-weight:600}
+/* 소재마다 GenRank 원본 링크 */
+#news li:last-child a.go,#news li a.origin{border:0}#news li:last-child a{border-bottom:0}#news li:last-child{border-bottom:2px solid var(--line)}#news li a:first-child{padding-bottom:4px}
+#news li a.origin,#more li a.origin{display:inline-flex;align-items:center;min-height:32px;padding:0 0 8px;font-size:13px;font-weight:500;color:var(--soft);text-decoration:underline;text-underline-offset:3px;border:0}#more li>a:first-child{padding-bottom:2px}
+.trace ol{margin:10px 0 24px;padding-left:22px}.proof .trace ol li{display:list-item;padding:6px 0;border:0}.trace ol a{font-weight:600}

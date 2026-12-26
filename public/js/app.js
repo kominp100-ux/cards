@@ -5,6 +5,7 @@ import { Host, RemoteAI, paired } from './relay.js';
 import { TEMPLATES, copyTemplate, blankTemplate, cleanTemplate } from './templates.js';
 import { renderPage, loadBg } from './render.js';
 import { openEditor } from './editor.js';
+import { fromBackdrops } from './backdrop.js';
 import { allTemplates, putTemplate, removeTemplate } from './store.js';
 import { storyOf, sayOf, picsOf, SAY } from './story.js';
 import { startInbox, made } from './inbox.js';
@@ -58,7 +59,7 @@ const work = (slug = S.slug, mode = modeOf(slug)) => (S.work[slug + mode] ??= ((
     else if (found[slug] || remote) { w.src = pictureOf(found[slug] || { q: { slug } }); if (w.src) Promise.all([loadImg(w.src), fillMore(w.src, w.more)]).then(([i]) => { w.img ??= i; if (w === work()) draw(); }).catch(() => {}); }
     return w;
   }
-  const w = { ...base, ...(ex && { title: ex.title, sub: ex.sub, image: ex.image }), img: null };
+  const w = { ...base, ...(ex && (facts[slug].trace ? { image: ex.image } : { title: ex.title, sub: ex.sub, image: ex.image })), img: null };
   if (ex) Promise.all([loadImg(`examples/${slug}.jpg`), fillMore(`${slug}.jpg`, w.more)]).then(([i]) => { w.img = i; if (w === work()) draw(); }).catch(() => {});
   return w;
 })());
@@ -114,6 +115,13 @@ const edit = async (t) => { const r = await openEditor(t, () => ({ ...data(), ac
 $('tplCopy').onclick = () => edit(copyTemplate(tpl(), accent(), `내 ${tpl().name}`.slice(0, 20))); $('tplBlank').onclick = () => edit(blankTemplate()); $('tplEdit').onclick = () => edit({ ...tpl(), accent: accent() });
 $('tplDelete').onclick = async () => { const t = tpl(); if (!confirm(`"${t.name}" 템플릿을 삭제할까요? 되돌릴 수 없습니다.`)) return; await removeTemplate(t.id).catch(() => {}); mine = mine.filter((x) => x !== t); S.tpl = 'magazine'; keep(); showTemplates(); sync(); };
 $('tplExport').onclick = () => { const { name, pages } = tpl(), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ name, accent: accent(), pages })], { type: 'application/json' })); a.download = `${name}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000); };
+// 내가 만든 배경 그림으로 템플릿 만들기. 빈 곳에 칸을 놓은 채로 편집기를 연다
+$('tplPhoto').onchange = async (e) => {
+  const files = [...e.target.files], n = $('photoNote'), say2 = (m, bad) => { n.className = bad ? 'soft bad' : 'soft'; n.textContent = m; }; e.target.value = ''; if (!files.length) return; say2('배경에서 빈 곳을 찾는 중입니다.');
+  let r; try { r = await fromBackdrops(files); } catch (x) { return say2(/그림/.test(x.message) ? x.message : '이 배경은 읽지 못했습니다. PNG나 JPG 그림을 올려 주세요.', true); }
+  await Promise.all(r.tpl.pages.map((p) => loadBg(p.bgImg))); await edit(r.tpl);
+  say2(mine.some((t) => t.id === r.tpl.id) ? `내 배경 ${r.used}장으로 템플릿을 만들었습니다. 이제 "제작"만 누르면 여기에 채워집니다.${r.extra ? ` 배경은 5장까지 써서 ${r.extra}장은 뺐습니다.` : ''}` : '저장하지 않고 닫아서 만들지 않았습니다. 배경을 다시 올려 주세요.');
+};
 $('tplImport').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { await store({ ...cleanTemplate(JSON.parse(await f.text())), made: Date.now() }); done('템플릿을 불러왔습니다'); } catch { done('템플릿 파일이 아닙니다'); } };
 
 $('accent').oninput = (e) => { S.accents[S.tpl] = e.target.value; keep(); draw(); };
@@ -172,6 +180,7 @@ async function scene(f, w) {
 }
 async function makeCopy(slug, w) {
   const f = facts[slug], base = baseCopy(f); let r, half = null;
+  if (f.trace) { w.title = base.title; w.sub = base.sub; if (w === work()) sync(); await scene(f, w); return ''; } // 근거 소재의 제목은 센 숫자를 그대로 써야 해서 코드가 쓴다
   for (let i = 1; i <= 5; i++) {
     r = parseCopy(await ai.text(promptFor(f), SYSTEM, (s) => say(`문구를 쓰는 중 (${i}번째 시도, ${s}초)`)), f, base);
     half ??= r.half; if (i === 5 && r.error && half) r = half; // 제목만 쓸 만했으면 보조 문장만 기본으로 채운다

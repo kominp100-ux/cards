@@ -11,7 +11,7 @@ export const shape = (q, extra = {}) => {
   return {
     slug: q.question.slug, ...extra, text: q.question.text, week: q.week_start,
     models: q.models.map((m) => ({ id: m.model_id, name: m.name })),
-    answers: q.responses.filter((r) => r.status === 'ok' && r.week_start === q.week_start).map((r) => ({ model: r.model_id, text: r.response_text, entities: r.entities.map((e) => ({ rank: e.rank, name: e.name })), domains: [...new Set(r.citations.map((c) => c.domain))] })),
+    answers: q.responses.filter((r) => r.status === 'ok' && r.week_start === q.week_start).map((r) => ({ model: r.model_id, text: r.response_text, entities: r.entities.map((e) => ({ rank: e.rank, name: e.name })), domains: [...new Set(r.citations.map((c) => c.domain))], cites: r.citations.slice(0, 20).map((c) => ({ d: c.domain, t: String(c.title || '').slice(0, 120), u: c.url })) })),
     cells: q.cells_4w.cells.filter((c) => name[c.entity_id]).map((c) => ({ model: c.model_id, name: name[c.entity_id], id: c.entity_id, trials: c.trials, mentions: c.mentions })),
     from: q.cells_4w.from_week, to: q.cells_4w.to_week, merged: {},
   };

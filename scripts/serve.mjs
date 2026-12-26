@@ -2,7 +2,7 @@
 import { createServer } from 'node:http'; import { readFile, writeFile, mkdir } from 'node:fs/promises'; import { extname, normalize, join } from 'node:path'; import { fileURLToPath } from 'node:url';
 import { api, BAT, batFor } from '../server/api.mjs';
 import { page, sitemap } from '../server/page.mjs';
-const at = (p) => fileURLToPath(new URL('../' + p, import.meta.url)), root = at('public/'), dir = at('.local/server/'), PORT = +process.env.PORT || 8787;
+const at = (p) => fileURLToPath(new URL('../' + p, import.meta.url)), root = at('public/'), dir = at(process.env.STORE || '.local/server/'), PORT = +process.env.PORT || 8787;
 const T = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.woff2': 'font/woff2', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.bat': 'application/octet-stream' };
 await mkdir(dir, { recursive: true });
 const file = (k) => join(dir, k.replace(/[^\w-]/g, '_') + '.json'), read = (k) => readFile(file(k), 'utf8').catch(() => null); let line = Promise.resolve();
@@ -14,6 +14,12 @@ const store = {
 const key = await readFile(at('.env'), 'utf8').then((s) => s.match(/^GENRANK_API_KEY=(.+)$/m)?.[1].trim()).catch(() => null);
 async function handle(q, r) {
   const path = decodeURIComponent(new URL(q.url, 'http://x').pathname);
+  // 이 PC의 로컬 AI로 전달한다. 공개 사이트에는 없는 길이다
+  if (path.startsWith('/comfy/')) {
+    const o = q.headers.origin; if (!/^localhost(:\d+)?$/.test(q.headers.host || '') || (o && o !== `http://${q.headers.host}`)) return r.writeHead(403).end();
+    const parts = []; for await (const c of q) parts.push(c);
+    try { const a = await fetch(`http://127.0.0.1:${process.env.COMFY || 8189}${q.url.slice(6)}`, { method: q.method, headers: q.headers['content-type'] ? { 'Content-Type': q.headers['content-type'] } : {}, body: parts.length ? Buffer.concat(parts) : undefined }); return r.writeHead(a.status, { 'Content-Type': a.headers.get('content-type') || 'application/octet-stream' }).end(Buffer.from(await a.arrayBuffer())); } catch { return r.writeHead(502).end(); }
+  }
   if (path.startsWith('/api/')) {
     let size = 0; const parts = []; for await (const c of q) { size += c.length; if (size > 3e5) return r.writeHead(413).end(); parts.push(c); }
     const ask = new Request(`http://${q.headers.host}${q.url}`, { method: q.method, headers: q.headers, body: ['GET', 'HEAD'].includes(q.method) ? undefined : Buffer.concat(parts) }), a = await api(ask, { key, store });

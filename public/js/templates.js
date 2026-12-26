@@ -117,7 +117,7 @@ export function cleanTemplate(d) {
       if (e.t === 'points') Object.assign(o, { size: num(e.size, 22, 120, 40), weight: num(e.weight, 100, 900, 500), n: Math.round(num(e.n, 1, 5, 3)) });
       if (e.t === 'dots') o.align = ['left', 'center', 'right'].includes(e.align) ? e.align : 'left';
       if (['points', 'dots'].includes(e.t)) { o.ink ??= '#1A1D1C'; o.bar ??= '$a'; }
-      if (['box', 'image'].includes(e.t) && e.r) { o.r = num(e.r, 0, 200, 0); if (['l', 'r'].includes(e.tail)) o.tail = e.tail; }
+      if (['box', 'image'].includes(e.t) && e.r) { o.r = num(e.r, 0, 540, 0); if (['l', 'r'].includes(e.tail)) o.tail = e.tail; }
       if (e.stroke) o.lw = num(e.lw, 0, 40, 4);
       if (['votes', 'bars', 'domains', 'choices'].includes(e.t)) for (const [k, v] of Object.entries(inkSet('#1A1D1C'))) o[k] ??= v;
       if (e.t === 'bars') o.bar ??= '$a'; if (['box', 'stamp', 'glow'].includes(e.t)) o.fill ??= '$a'; if (e.t === 'votes') o.flat = !!e.flat;

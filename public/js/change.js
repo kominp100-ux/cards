@@ -31,6 +31,7 @@ export function arrange(list) { const l = [...list].sort((a, b) => b.score - a.s
 
 // 이번 주 답변 전체(f)와 맞을 때만 카드에 쓴다
 export function attach(f, ch) {
+  if (f.clue && ch?.week === f.week && ch.traces?.some((x) => x.slug === f.slug)) return Object.assign(f, { trace: f.clue, quote: f.clue.quote || f.quote });
   const c = ch?.week === f.week && ch.list?.find((x) => x.slug === f.slug); if (!c) return f;
   const now = f.firsts.find((x) => x.ai === c.ai)?.brands || [], ok = c.kind === 'lead' ? f.leader === c.to : now.includes(c.to) && !now.includes(c.from);
   return ok ? Object.assign(f, { change: { ...c, stay: f.firsts.filter((x) => x.brands.includes(c.from)).length, toN: f.firsts.filter((x) => x.brands.includes(c.to)).length } }) : f;

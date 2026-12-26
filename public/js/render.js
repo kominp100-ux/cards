@@ -1,4 +1,5 @@
 import { sayOf, subLines, picksOf } from './story.js';
+import { SWAP, CHOICES, kindOf } from './trace.js';
 // 템플릿의 칸에 내용을 끼워 넣어 1080×1350 카드로 그린다.
 export const W = 1080, H = 1350;
 const F = '"Pretendard Variable", Pretendard, "Malgun Gothic", sans-serif';
@@ -84,6 +85,22 @@ function stamp(c, x, y, r, fill) {
 }
 const names = (b) => (b.length > 2 ? `${b[0]}, ${b[1]} 외 ${b.length - 2}` : b.join(', '));
 
+// 근거를 따라간 소재는 이름 표 자리에 AI가 읽은 글을 놓는다
+function clip(c, s, w, size, weight, max) { font(c, size, weight); let l = wrap(c, s, w); if (l.length > max) { l = l.slice(0, max); let z = l[max - 1]; while (c.measureText(z + '…').width > w) z = z.slice(0, -1); l[max - 1] = z.trimEnd() + '…'; } return l; }
+function reads(c, e, t) {
+  const pad = e.flat ? 0 : 46, w = e.w - pad * 2, x = e.x + pad, faint = e.soft || e.ink, put = (l, size, weight, fill, y, lh = 1.3) => { font(c, size, weight); c.fillStyle = fill; c.textAlign = 'left'; c.textBaseline = 'middle'; for (const s of l) { c.fillText(s, x, y + size * lh / 2); y += size * lh; } return y; };
+  const from = (r) => (kindOf(r.d) === '그 밖의 사이트' ? r.d : kindOf(r.d));
+  if (t.kind !== 'blog') { // 글 하나를 크게
+    const l = clip(c, `“${t.t}”`, w, 64, 800, 5), note = t.kind === 'same' ? `근거로 든 AI: ${t.ais.join(', ')}` : `${t.who}의 첫 답: ${t.brand}`, n = clip(c, note, w, 40, 600, 3), all = l.length * 64 * 1.3 + 30 + 52 + 60 + n.length * 40 * 1.4; let y = e.y + Math.max(30, (e.h - all) / 2);
+    y = put(l, 64, 800, e.ink, y); y = put([from(t)], 38, 600, faint, y + 24); c.fillStyle = e.rule; c.fillRect(e.x, y + 30, e.w, 3); put(n, 40, 600, e.ink, y + 62, 1.4); return;
+  }
+  const rows = t.reads.slice(0, 5), more = t.reads.length - rows.length, h = (e.h - 80) / rows.length;
+  rows.forEach((r, i) => {
+    const y = e.y + h * i; if (i || e.flat) { c.fillStyle = e.rule; c.fillRect(e.x, y, e.w, 3); }
+    const size = h > 140 ? 46 : 42, l = clip(c, r.t, w, size, 700, 2); put(l, size, 700, e.ink, y + (h - l.length * size * 1.3) / 2);
+  });
+  c.fillStyle = e.rule; c.fillRect(e.x, e.y + e.h - 80, e.w, 3); put([more ? `${more}개 더 있고, 모두 네이버 블로그 글` : '모두 네이버 블로그 글'], 36, 600, faint, e.y + e.h - 63);
+}
 // 배경 그림은 한 번만 읽어 두고 다시 쓴다
 const bgs = new Map();
 export const loadBg = (src) => { if (!bgs.has(src)) { const i = new Image(); i.src = src; bgs.set(src, i.decode().then(() => { i.ok = true; return i; }, () => i)); bgs.get(src).img = i; } return bgs.get(src); };
@@ -95,7 +112,8 @@ export function renderPage(cv, tpl, accent, i, d, scale = 1) {
   if (p.bgImg) { const b = loadBg(p.bgImg); if (b.img.ok) image(c, { x: 0, y: 0, w: W, h: H }, b.img, accent); }
   const f = d.facts, v = { ...d, page: i + 1, pages: pages.length, topic: f.topic, question: f.question, total: f.total, quote: f.quote?.text, quoteAi: f.quote?.ai, domains: f.domains.slice(0, 3).map((x) => x.name).join(', '), ailabel: d.img ? ' · 그림은 AI 생성' : '' };
   const sec = d.story[sayOf(pages, i)], subs = subLines(pages, i, d); Object.assign(v, { tag: sec.tag, head: sec.head });
-  const fill = (s, e) => s.replace('{sub}', () => subs.get(e) ?? '').replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
+  const swap = f.trace && SWAP(f.trace); if (swap) v.M = f.M;
+  const fill = (s, e) => (swap?.get(s) || s).replace('{sub}', () => subs.get(e) ?? '').replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
   for (const raw of p.els) {
     const e = real(raw);
     if (e.t === 'box') { shape(c, e); c.fillStyle = e.fill; c.fill(); if (e.stroke) { c.strokeStyle = e.stroke; c.lineWidth = e.lw; c.stroke(); } }
@@ -105,7 +123,8 @@ export function renderPage(cv, tpl, accent, i, d, scale = 1) {
     if (e.t === 'glow') { const r = Math.max(e.w, e.h) / 2, x = e.x + e.w / 2, y = e.y + e.h / 2, g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, e.fill + '3C'); g.addColorStop(1, e.fill + '00'); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }
     if (e.t === 'image') { const own = e.pic > 1 && d.more?.[e.pic]; image(c, e, own || d.img, accent, !own && CROP[e.pic] || undefined); }
     if (e.t === 'stamp') stamp(c, e.x + e.w / 2, e.y + e.h / 2, Math.min(e.w, e.h) / 2, e.fill);
-    if (e.t === 'votes') {
+    if (e.t === 'votes' && f.trace) reads(c, e, f.trace);
+    if (e.t === 'votes' && !f.trace) {
       const mark = f.leaderVotes > 1 && e.mark; // 도장: 가장 많은 AI가 첫 답으로 꼽은 이름. 모두 1표씩이면 찍지 않는다
       const h = e.h / f.firsts.length, col = e.w * .36, pad = e.flat ? 0 : 46;
       f.firsts.forEach((x, n) => {
@@ -119,14 +138,14 @@ export function renderPage(cv, tpl, accent, i, d, scale = 1) {
       if (mark) { c.fillStyle = e.rule; c.fillRect(e.x + col, e.y, 3, e.h); }
     }
     if (e.t === 'bars') {
-      const h = e.h / f.top.length;
-      f.top.forEach((x, n) => {
-        const y = e.y + h * n; one(c, x.name, e.x, y + h * .3, e.w - 170, 52, 800, e.ink); one(c, `${x.n}번`, e.x + e.w, y + h * .3, 160, 52, 800, e.ink, 'right');
-        c.fillStyle = e.track; c.fillRect(e.x, y + h * .58, e.w, 30); c.fillStyle = e.bar; c.fillRect(e.x, y + h * .58, e.w * x.n / f.total, 30);
+      const list = f.trace ? f.trace.kinds.slice(0, 5) : f.top, unit = f.trace ? '개' : '번', whole = f.trace ? f.trace.total : f.total, h = Math.min(e.h / list.length, e.h / 3.4);
+      list.forEach((x, n) => {
+        const y = e.y + h * n; one(c, x.name, e.x, y + h * .3, e.w - 170, 52, 800, e.ink); one(c, `${x.n}${unit}`, e.x + e.w, y + h * .3, 160, 52, 800, e.ink, 'right');
+        c.fillStyle = e.track; c.fillRect(e.x, y + h * .58, e.w, 30); c.fillStyle = e.bar; c.fillRect(e.x, y + h * .58, e.w * x.n / whole, 30);
       });
     }
     if (e.t === 'choices') {
-      const l = [...picksOf(f), '직접 쓰기'], h = e.h / l.length, col = Math.min(h * 1.15, e.w * .2), pad = e.w > 940 ? 46 : 0;
+      const l = [...(f.trace ? CHOICES : picksOf(f)), '직접 쓰기'], h = e.h / l.length, col = Math.min(h * 1.15, e.w * .2), pad = e.w > 940 ? 46 : 0;
       l.forEach((x, n) => { const y = e.y + h * n, own = n === l.length - 1; if (n) { c.fillStyle = e.rule; c.fillRect(e.x, y, e.w, 3); } one(c, x, e.x + pad, y + h / 2, e.w - col - pad - 30, own ? 44 : 60, own ? 600 : 800, own ? e.soft : e.ink); });
       c.fillStyle = e.rule; c.fillRect(e.x + e.w - col, e.y, 3, e.h); c.fillRect(e.x, e.y + e.h, e.w, 3);
     }

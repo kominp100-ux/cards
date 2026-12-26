@@ -6,14 +6,15 @@ export const sleep = (ms) => new Promise((ok) => {
   calls.set(++turn, ok); clock.postMessage([turn, ms]);
 });
 const PORTS = [8189, 8188];
+// 이 PC에서 개발 서버로 열었을 때는 개발 서버가 로컬 AI에 대신 전해 준다(scripts/serve.mjs)
+const BASES = [...(location.hostname === 'localhost' ? [`${location.origin}/comfy`] : []), ...PORTS.map((p) => `http://localhost:${p}`)];
 const MODELS = { text: ['gemma4_e4b_it_int8_convrot.safetensors', 'qwen_3_4b.safetensors'], clip: ['qwen_3_4b.safetensors', 'qwen_3_4b_fp8_mixed.safetensors'], unet: ['z_image_turbo_bf16.safetensors', 'z_image_turbo_int8_convrot.safetensors'], vae: ['ae.safetensors'] };
 export class LocalAI {
   constructor() { this.base = null; this.patience = 60000; } // 이 시간 동안 응답이 없으면 멈춘 것으로 본다
   // 결과: ok | blocked(켜져 있지만 우리 사이트를 막음) | off | models(모델 없음)
   async connect() {
     let blocked = false;
-    for (const p of PORTS) {
-      const base = `http://localhost:${p}`;
+    for (const base of BASES) {
       try {
         const r = await fetch(base + '/system_stats', { signal: AbortSignal.timeout(60000) });
         if (!r.ok) { blocked = true; continue; }
@@ -24,7 +25,7 @@ export class LocalAI {
         const missing = Object.entries(this.m).filter(([, v]) => !v).map(([k]) => MODELS[k].at(-1));
         if (!node.TextGenerateV2) missing.push('ComfyUI 최신 버전');
         if (missing.length) { this.base = null; return { state: 'models', missing: [...new Set(missing)] }; }
-        return { state: 'ok', gpu: (s.devices[0]?.name || '').replace(/^cuda:\d+\s*/, '').split(' : ')[0], port: p };
+        return { state: 'ok', gpu: (s.devices[0]?.name || '').replace(/^cuda:\d+\s*/, '').split(' : ')[0] };
       } catch {
         try { await fetch(base + '/system_stats', { mode: 'no-cors', signal: AbortSignal.timeout(3000) }); blocked = true; } catch { /* 꺼져 있음 */ }
       }

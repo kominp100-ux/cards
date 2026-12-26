@@ -1,6 +1,8 @@
 // 문구: 로컬 AI에게 줄 주문서, 결과 검사, AI가 없을 때 쓰는 기본 문장
 import { changeTitle, changeSub } from './change.js';
+import { traceTitle, traceSub, traceLine, NOTE } from './trace.js';
 export function baseCopy(f) {
+  if (f.trace) return { title: traceTitle(f.trace, f.topic), sub: traceSub(f.trace, f.topic), image: f.thing?.[0] || '' };
   if (f.change) return { title: changeTitle(f.change), sub: changeSub(f.change), image: f.thing?.[0] || '' };
   const at = f.tie ? '첫 답에' : '첫 답은';
   const title = f.kind === 'all' ? `AI ${f.M}곳 모두 ${at} ${f.leader}` : f.kind === 'most' ? `AI ${f.M}곳 중 ${f.leaderVotes}곳, ${at} ${f.leader}` : `${f.topic}, AI마다 첫 답이 달랐다`;
@@ -91,6 +93,7 @@ export const imagePrompt = (s, look, pic = 1) => look === 'real' ? `${s}. ${VIEW
 export function caption(f, title, week, hasImage) {
   const list = f.firsts.map((x) => `· ${x.ai}: ${x.brands.join(', ')}`).join('\n');
   const tag = (s) => '#' + s.replace(/[^0-9A-Za-z가-힣]/g, '');
+  if (f.trace) { const t = f.trace; return `${title.replace(/\n/g, ' ')}\n\n"${f.question}"라고 AI ${f.M}곳에 묻고, 답에 적힌 근거를 따라가 봤습니다.\n${traceLine(t)}.${t.kind === 'same' ? `\n· 글 제목: ${t.t}\n· 근거로 든 AI: ${t.ais.join(', ')}` : ''}\n\nAI ${f.M}곳이 적은 근거 ${t.total}개\n${t.kinds.slice(0, 5).map((k) => `· ${k.name} ${k.n}개`).join('\n')}\n\n${NOTE}\n\n출처: GenRank.com (${week})${hasImage ? '\n그림은 AI로 만들었습니다.' : ''}\n\n${[f.topic, 'AI추천', 'AI', '카드뉴스', 'GenRank'].map(tag).join(' ')}`; }
   return `${title}\n\n"${f.question}"라고 AI ${f.M}곳에 물었습니다. 각 AI가 가장 먼저 꼽은 답입니다.\n\n${list}\n\n최근 4주 답변 ${f.total}개에서 가장 자주 나온 이름은 ${f.most.join(', ')}(${f.most.length > 1 ? '각 ' : ''}${f.top[0].n}번)입니다.\n\n출처: GenRank.com (${week})${hasImage ? '\n그림은 AI로 만들었습니다.' : ''}\n\n${[f.topic, f.leader, 'AI', '카드뉴스', 'GenRank'].map(tag).join(' ')}`;
 }
 
