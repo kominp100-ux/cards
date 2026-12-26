@@ -31,6 +31,8 @@ const factsOf = (q) => attach(computeFacts(q), changes);
 const pictureOf = (x) => { const k = [x.q.slug, `field-${x.field}`].find((n) => pictures.has(n)); return x.q.slug in examples ? `examples/${x.q.slug}.jpg` : k && `pictures/${k}.jpg`; };
 const facts = Object.fromEntries(questions.map((q) => [q.slug, factsOf(q)]));
 let mine = await allTemplates().catch(() => []);
+// 잠깐 있었던 칸을 넣어 저장한 템플릿은 막대와 표로 바꿔 보여 준다
+for (const e of mine.flatMap((t) => t.pages).flatMap((p) => p.els)) { if (e.t === 'tally') Object.assign(e, { t: 'bars' }); if (e.t === 'chats') Object.assign(e, { t: 'votes', flat: true, rule: e.ink + '55', mark: undefined }); }
 const list = () => [...TEMPLATES, ...mine], tpl = () => list().find((t) => t.id === S.tpl) || TEMPLATES[0];
 const accentOf = (t) => S.accents[t.id] || t.accent, accent = () => accentOf(tpl());
 const ready = () => Promise.all(mine.flatMap((t) => t.pages).map((p) => p.bgImg && loadBg(p.bgImg)));

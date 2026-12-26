@@ -15,7 +15,7 @@ const BUILTIN = [
     return [
       [...frame, T('{question}', 100, 84, 880, 60, 36, soft, { weight: 600, valign: 'middle' }), box(54, 160, 972, 5, ink), T('{title}', 100, 200, 880, 270, 104, ink, { weight: 900, lh: 1.14, valign: 'middle' }), T('{sub}', 100, 510, 880, 60, 38, soft, { weight: 500 }), { t: 'image', x: 59, y: 600, w: 962, h: 581 }, { t: 'stamp', x: 790, y: 578, w: 208, h: 208, fill: a }, ...foot(ink, true)],
       [...frame, ...head('AI가 가장 먼저 꼽은 이름'), { t: 'votes', x: 54, y: 245, w: 972, h: 936, ink, rule: ink, mark: a }, ...foot(ink)],
-      [...frame, ...head('최근 4주, 가장 자주 나온 이름'), { t: 'tally', x: 100, y: 262, w: 880, h: 820, ink, soft, rule: '#C9D3D0', bar: a }, T('답변 {total}개를 하나씩 세었습니다', 100, 1108, 880, 50, 32, soft, { weight: 500 }), ...foot(ink)],
+      [...frame, ...head('최근 4주, 가장 자주 나온 이름'), { t: 'bars', x: 100, y: 280, w: 880, h: 790, ink, soft, bar: a, track: '#E6ECEA' }, T('답변 {total}개 가운데 이름이 나온 횟수', 100, 1100, 880, 50, 32, soft, { weight: 500 }), ...foot(ink)],
       [...frame, ...head('{quoteAi}의 답변'), { t: 'image', x: 59, y: 245, w: 962, h: 330, pic: 2 }, T('{quote}', 100, 610, 880, 430, 50, ink, { weight: 600, lh: 1.5, valign: 'middle' }), box(100, 1066, 880, 3, '#C9D3D0'), T('AI가 참고한 곳: {domains}', 100, 1084, 880, 88, 30, soft, { weight: 500, lh: 1.35, valign: 'middle' }), ...foot(ink, true)],
       [...frame, ...head('여러분의 첫 번째 답은?'), { t: 'choices', x: 54, y: 245, w: 972, h: 520, ink, soft, rule: ink }, { t: 'image', x: 59, y: 768, w: 962, h: 413, pic: 3 }, T('댓글로 알려 주세요', 100, 1094, 700, 50, 36, '#FFFFFF', { weight: 700, pill: ink }), ...foot(ink, true)],
     ];
@@ -48,7 +48,7 @@ const BUILTIN = [
     const say = (y, h) => box(90, y, 900, h, w, { r: 46, tail: 'l' });
     return [
       [page, ...ask('{question}'), { t: 'image', x: 90, y: 240, w: 720, h: 470, r: 46, tail: 'l' }, say(740, 440), T('{title}', 140, 772, 800, 290, 100, ink, { weight: 900, lh: 1.14, valign: 'middle' }), T('{sub}', 140, 1084, 800, 60, 36, soft, { weight: 600 }), ...foot(ink, true)],
-      [page, ...ask('가장 먼저 꼽은 이름은?', 420), { t: 'chats', x: 90, y: 238, w: 900, h: 950, ink, fill: w, mark: ink }, ...foot(ink)],
+      [page, ...ask('가장 먼저 꼽은 이름은?', 420), say(238, 942), { t: 'votes', x: 140, y: 262, w: 800, h: 894, ink, rule: '#D9DEDC', flat: true }, ...foot(ink)],
       [page, ...ask('4주 동안 가장 자주 나온 이름은?', 270), say(238, 942), { t: 'bars', x: 140, y: 276, w: 800, h: 790, ink, soft, bar: ink, track: '#E9ECEB' }, T('답변 {total}개 가운데 이름이 나온 횟수', 140, 1094, 800, 50, 32, soft, { weight: 500 }), ...foot(ink)],
       [page, ...ask('{quoteAi}의 실제 답변', 420), { t: 'image', x: 90, y: 238, w: 560, h: 300, r: 46, tail: 'l', pic: 2 }, say(566, 440), T('{quote}', 140, 592, 800, 388, 48, ink, { weight: 600, lh: 1.45, valign: 'middle' }), say(1034, 146), T('참고한 곳: {domains}', 140, 1050, 800, 114, 32, soft, { weight: 600, lh: 1.35, valign: 'middle' }), ...foot(ink, true)],
       [page, { t: 'image', x: 90, y: 84, w: 900, h: 560, r: 46, tail: 'l', pic: 3 }, say(674, 330), T('{head}', 140, 700, 800, 278, 84, ink, { weight: 900, lh: 1.2, valign: 'middle' }), box(90, 1060, 900, 112, a, { r: 56, stroke: ink, lw: 5 }), T('댓글로 알려 주세요', 146, 1060, 700, 112, 42, ink, { weight: 700, valign: 'middle' }), ...foot(ink, true)],
@@ -80,9 +80,7 @@ export const SLOTS = [
   { key: 'image', name: '그림', make: () => ({ t: 'image', w: 900, h: 560 }) },
   { key: 'votes', name: 'AI별 1순위', make: (ink) => ({ t: 'votes', w: 900, h: 820, flat: true, ...inkSet(ink) }) },
   { key: 'bars', name: '많이 나온 이름', make: (ink) => ({ t: 'bars', w: 900, h: 740, bar: '$a', ...inkSet(ink) }) },
-  { key: 'tally', name: '바를 정(正) 표', make: (ink) => ({ t: 'tally', w: 900, h: 800, bar: '$a', ...inkSet(ink) }) },
   { key: 'choices', name: '고를 이름', make: (ink) => ({ t: 'choices', w: 900, h: 520, ...inkSet(ink) }) },
-  { key: 'chats', name: 'AI별 말풍선', make: () => ({ t: 'chats', w: 900, h: 900, ink: '#1A1D1C', fill: '#FFFFFF', mark: '$a' }) },
   { key: 'quote', name: '실제 답변', make: words('{quote}', 900, 640, 60, { weight: 600, lh: 1.5 }) },
   { key: 'quoteAi', name: '답변한 AI', make: words('{quoteAi}의 답변', 900, 90, 64, { weight: 800 }) },
   { key: 'domains', name: '참고한 곳', make: (ink) => ({ t: 'domains', w: 900, h: 540, ...inkSet(ink) }) },
@@ -110,7 +108,7 @@ export function cleanTemplate(d) {
   if (!Array.isArray(d?.pages) || !d.pages.length) throw new Error('템플릿 파일이 아닙니다');
   const pages = d.pages.slice(0, 10).map((p) => {
     const bg = col(p.bg, '#FFFFFF');
-    const els = (Array.isArray(p.els) ? p.els : []).slice(0, 40).filter((e) => ['text', 'box', 'image', 'stamp', 'votes', 'bars', 'domains', 'points', 'dots', 'glow', 'tally', 'choices', 'chats'].includes(e?.t)).map((e) => {
+    const els = (Array.isArray(p.els) ? p.els : []).slice(0, 40).filter((e) => ['text', 'box', 'image', 'stamp', 'votes', 'bars', 'domains', 'points', 'dots', 'glow', 'choices'].includes(e?.t)).map((e) => {
       const o = { t: e.t, id: uid(), x: num(e.x, -1080, 1080, 90), y: num(e.y, -1350, 1350, 90), w: num(e.w, 20, 2160, 400), h: num(e.h, 3, 2700, 100) };
       for (const k of ['fill', 'ink', 'soft', 'rule', 'track', 'bar', 'mark', 'stroke', 'pill', 'hi']) if (e[k]) o[k] = col(e[k], '#333333');
       if (e.t === 'text') Object.assign(o, { str: str(e.str, 300), size: num(e.size, 22, 220, 40), weight: num(e.weight, 100, 900, 700), lh: num(e.lh, 1, 2, 1.25), fill: o.fill || '#1A1D1C', align: ['left', 'center', 'right'].includes(e.align) ? e.align : 'left', valign: ['top', 'middle', 'bottom'].includes(e.valign) ? e.valign : 'top', free: !!e.free });
@@ -120,10 +118,9 @@ export function cleanTemplate(d) {
       if (e.t === 'dots') o.align = ['left', 'center', 'right'].includes(e.align) ? e.align : 'left';
       if (['points', 'dots'].includes(e.t)) { o.ink ??= '#1A1D1C'; o.bar ??= '$a'; }
       if (['box', 'image'].includes(e.t) && e.r) { o.r = num(e.r, 0, 200, 0); if (['l', 'r'].includes(e.tail)) o.tail = e.tail; }
-      if (e.t === 'chats') { o.ink ??= '#1A1D1C'; o.fill ??= '#FFFFFF'; o.mark ??= '$a'; }
       if (e.stroke) o.lw = num(e.lw, 0, 40, 4);
-      if (['votes', 'bars', 'domains', 'tally', 'choices'].includes(e.t)) for (const [k, v] of Object.entries(inkSet('#1A1D1C'))) o[k] ??= v;
-      if (['bars', 'tally'].includes(e.t)) o.bar ??= '$a'; if (['box', 'stamp', 'glow'].includes(e.t)) o.fill ??= '$a'; if (e.t === 'votes') o.flat = !!e.flat;
+      if (['votes', 'bars', 'domains', 'choices'].includes(e.t)) for (const [k, v] of Object.entries(inkSet('#1A1D1C'))) o[k] ??= v;
+      if (e.t === 'bars') o.bar ??= '$a'; if (['box', 'stamp', 'glow'].includes(e.t)) o.fill ??= '$a'; if (e.t === 'votes') o.flat = !!e.flat;
       return o;
     });
     if (!els.some((e) => isSource(e) && e.str.includes('출처'))) els.push(source(bg));
