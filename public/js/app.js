@@ -1,6 +1,7 @@
 import { computeFacts, weekLabel } from './facts.js';
 import { baseCopy, promptFor, SYSTEM, parseCopy, imagePrompt, caption, SCENE_SYSTEM, scenePrompt, parseScene } from './copy.js';
 import { LocalAI } from './comfy.js';
+import { Host, RemoteAI, paired } from './relay.js';
 import { TEMPLATES, copyTemplate, blankTemplate, cleanTemplate } from './templates.js';
 import { renderPage, loadBg } from './render.js';
 import { openEditor } from './editor.js';
@@ -14,7 +15,9 @@ import { attach } from './change.js';
 const $ = (id) => document.getElementById(id), KEY = 'cardnews:v1';
 const saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
 const S = { slug: null, mode: 'example', tpl: saved.tpl || 'magazine', accents: saved.accents || {}, account: saved.account || '', work: {}, busy: false };
-const ai = new LocalAI(); let inbox = null;
+// PC의 QR을 찍은 폰이면 remote가 있고, PC에 대신 시킨다
+const pair = paired(), remote = pair.token ? new RemoteAI(pair.token, (s) => pcShow(s)) : null, ai = remote || new LocalAI(); let inbox = null;
+addEventListener('hashchange', () => { if (/^#pc=/.test(location.hash)) location.reload(); });
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify({ tpl: S.tpl, accents: S.accents, account: S.account })); } catch { /* 저장 못 해도 동작은 한다 */ } };
 
 // 화면을 여는 동안 느리거나 실패하면 알려 준다
@@ -50,7 +53,7 @@ const work = (slug = S.slug, mode = modeOf(slug)) => (S.work[slug + mode] ??= ((
     const old = found[slug]?.work, w = { ...base, ...(old && { title: old.title, sub: old.sub, image: old.image, edits: old.edits || {} }), img: null };
     w.pics = old?.pics ? old.pics.map((p) => ({ ...p, more: {} })) : old?.blob ? [{ image: old.image, blob: old.blob, moreBlobs: old.more || {}, more: {} }] : []; w.at = Math.min(old?.at ?? 0, w.pics.length - 1);
     if (w.pics.length) openPic(w, w.at).then(() => { if (w === work()) draw(); }).catch(() => {});
-    else if (found[slug]) { w.src = pictureOf(found[slug]); if (w.src) Promise.all([loadImg(w.src), fillMore(w.src, w.more)]).then(([i]) => { w.img ??= i; if (w === work()) draw(); }).catch(() => {}); }
+    else if (found[slug] || remote) { w.src = pictureOf(found[slug] || { q: { slug } }); if (w.src) Promise.all([loadImg(w.src), fillMore(w.src, w.more)]).then(([i]) => { w.img ??= i; if (w === work()) draw(); }).catch(() => {}); }
     return w;
   }
   const w = { ...base, ...(ex && { title: ex.title, sub: ex.sub, image: ex.image }), img: null };
@@ -116,8 +119,8 @@ for (const [id, k] of [['title', 'title'], ['sub', 'sub'], ['scene', 'image']]) 
 document.querySelectorAll('[name=mode]').forEach((r) => { r.onchange = () => { S.mode = r.value; sync(); }; });
 
 // --- 로컬 AI ---
-const say = (m, bad) => { $('status').textContent = m; $('status').classList.toggle('bad', !!bad); };
-const lock = (on) => { S.busy = on; for (const id of ['connect', 'both', 'copyOnly', 'imgOnly']) $(id).disabled = on; picNav(); };
+const say = (m, bad) => { for (const id of remote ? ['status', 'pcState'] : ['status']) { $(id).textContent = m; $(id).classList.toggle('bad', !!bad); } };
+const lock = (on) => { S.busy = on; for (const id of ['connect', 'both', 'copyOnly', 'imgOnly', 'pcMake']) $(id).disabled = on; picNav(); };
 function picNav() {
   const w = S.slug && modeOf(S.slug) === 'local' ? work() : null, n = w?.pics.length || 0; $('picNav').hidden = n < 2; if (n < 2) return;
   $('picNo').textContent = `그림 ${w.at + 1} / ${n}`; $('picPrev').disabled = S.busy || w.at < 1; $('picNext').disabled = S.busy || w.at >= n - 1;
@@ -127,7 +130,7 @@ $('picPrev').onclick = turn(-1); $('picNext').onclick = turn(1);
 $('connect').onclick = async () => {
   lock(true); say('찾는 중입니다. 브라우저가 물으면 허용을 눌러 주세요.');
   const r = await ai.connect().catch((e) => ({ state: 'error', e })); lock(false);
-  $('offline').hidden = r.state === 'ok'; $('online').hidden = r.state !== 'ok';
+  $('offline').hidden = r.state === 'ok'; $('online').hidden = r.state !== 'ok'; $('share').hidden = r.state !== 'ok' && !host.on;
   if (r.state === 'ok') return say(`연결됐습니다. ${r.gpu}`);
   const perm = await navigator.permissions?.query({ name: 'loopback-network' }).catch(() => navigator.permissions.query({ name: 'local-network-access' })).catch(() => null);
   say(perm?.state === 'denied' ? '브라우저에서 이 사이트의 로컬 네트워크 접근이 차단돼 있습니다. 주소창 왼쪽 아이콘을 눌러 허용으로 바꿔 주세요.'
@@ -135,6 +138,28 @@ $('connect').onclick = async () => {
     : r.state === 'models' ? `필요한 것이 없습니다: ${r.missing.join(', ')}. "로컬 AI 켜기 파일"을 실행하면 받을 수 있습니다.`
     : '켜져 있는 로컬 AI를 찾지 못했습니다. "로컬 AI 켜기 파일"을 먼저 실행해 주세요.', true);
 };
+// 폰에서도 쓰기 (PC 쪽)
+const host = remote ? null : new Host(ai, (s) => {
+  if (s.state === 'work') return say(s.kind === 'text' ? '폰에서 시킨 문구를 쓰는 중입니다.' : '폰에서 시킨 그림을 그리는 중입니다.');
+  if (s.state === 'idle') return S.busy || say('폰에서 시킨 것을 만들어 보냈습니다.');
+  $('shareBox').hidden = !host.on; $('shareOn').hidden = host.on; if (host.on) $('share').hidden = false;
+  $('shareState').textContent = s.state === 'retry' ? '인터넷이 끊겨 다시 연결하는 중입니다.' : s.state === 'moved' ? '' : s.phones ? `폰 ${s.phones}대가 연결됐습니다.` : '폰을 기다리는 중입니다.';
+  if (s.state === 'moved') say('다른 창에서 폰을 연결했습니다. 이 창에서 쓰려면 "폰에서도 쓰기"를 다시 누르세요.');
+});
+async function share() {
+  host.start(); const { default: qr } = await import('./qrcode.js'), q = qr(0, 'M'); q.addData(host.link); q.make();
+  const n = q.getModuleCount(), k = 8, m = 4, c = $('qr'), x = c.getContext('2d'); c.width = c.height = (n + m * 2) * k; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#000';
+  for (let r = 0; r < n; r++) for (let i = 0; i < n; i++) if (q.isDark(r, i)) x.fillRect((i + m) * k, (r + m) * k, k, k);
+}
+$('shareOn').onclick = share; $('shareOff').onclick = () => { host.stop(); $('shareBox').hidden = true; $('shareOn').hidden = false; say('폰 연결을 끊었습니다. 전에 찍은 QR은 더 쓸 수 없습니다.'); };
+// PC의 AI로 만들기 (폰 쪽)
+function pcShow(s) {
+  const on = s === 'on', over = s === 'over'; $('pcBar').hidden = false; $('online').hidden = !on; $('offline').hidden = true; $('pcMake').hidden = !on; $('pcOff').hidden = over;
+  if (S.busy && !over) return on || say('PC와 끊겨 다시 잇는 중입니다. 이어지면 계속합니다.');
+  say(on ? 'PC와 연결됐습니다. 마음에 드는 소재를 고르고 누르세요.' : over ? 'PC와 연결이 끊겼습니다. 다시 쓰려면 PC 화면의 QR을 찍어 주세요.' : s === 'pcoff' ? 'PC를 기다리는 중입니다. PC에서 이 사이트를 열어 두세요.' : s === 'full' ? '폰은 3대까지 연결할 수 있습니다. 다른 폰에서 연결을 끊어 주세요.' : 'PC와 다시 연결하는 중입니다.', over || s === 'full');
+}
+$('pcMake').onclick = () => { if (modeOf(S.slug) !== 'local') { document.querySelector('[name=mode][value=local]').checked = true; S.mode = 'local'; sync(); } $('both').click(); };
+$('pcOff').onclick = () => { remote.stop(); location.reload(); };
 async function scene(f, w) {
   if (w.image.trim()) return; say('표지 그림에 놓을 것을 정하는 중');
   w.image = parseScene(await ai.text(scenePrompt(f), SCENE_SYSTEM), f); if (w === work()) sync();
@@ -166,7 +191,7 @@ const job = (fn) => async () => {
   if (S.busy) return; const slug = S.slug, w = work(slug, 'local'); lock(true);
   try { const note = await fn(slug, w) || ''; await inbox.save(slug, w); say(`${note}${facts[slug].topic} 카드가 완성됐습니다.`); } // 저장까지 끝난 뒤에 알린다
   catch (e) {
-    const lost = e instanceof TypeError, stuck = e.name === 'TimeoutError'; if (lost || stuck) { $('offline').hidden = false; $('online').hidden = true; }
+    const lost = !remote && e instanceof TypeError, stuck = !remote && e.name === 'TimeoutError'; if (lost || stuck) { $('offline').hidden = false; $('online').hidden = true; }
     say(lost ? '로컬 AI와 연결이 끊겼습니다. 켜져 있는지 확인하고 다시 연결해 주세요.' : stuck ? '로컬 AI가 1분 동안 응답하지 않습니다. 로컬 AI 창을 닫고 다시 켠 뒤 연결해 주세요.' : e.message, true);
   } finally { lock(false); }
 };
@@ -213,9 +238,13 @@ inbox = await startInbox({
     S.slug = id; sync(); $('cards').scrollTo({ left: 0 }); if (innerWidth < 960) document.querySelector('main').scrollIntoView({ behavior: 'smooth' });
     if (made(found[id].work)) return say('전에 만든 카드입니다. 다시 만들 수도 있습니다.');
     if (ai.base && !look) return $('both').click();
+    if (remote) return say(remote.pc ? '준비된 그림을 넣었습니다. 아래 버튼을 누르면 PC의 AI로 새로 만듭니다.' : '준비된 그림을 넣었습니다. PC와 이어지면 새로 만들 수 있습니다.');
     say(ai.base ? '준비된 그림을 넣었습니다. "문구와 그림 만들기"를 누르면 내 PC의 AI로 새로 만듭니다.' : '템플릿에 내용과 준비된 그림을 넣었습니다. 이대로 저장해도 되고, 로컬 AI를 연결하면 문구와 그림을 새로 만들어 줍니다.');
   },
 });
+if (remote) remote.dial(); else if (pair.own) say('이 PC가 연결을 받는 쪽입니다. QR은 폰으로 찍어 주세요.');
+// 전에 폰을 연결해 둔 PC면 새로고침해도 이어서 받는다
+if (host?.saved) { share(); ai.connect().then((r) => { if (r.state === 'ok') { $('offline').hidden = true; $('online').hidden = false; } }).catch(() => {}); }
 if (later) { clearTimeout(slow); if (!(await inbox.open({ slug: want.slug, topic: want.topic, text: want.text, field: want.field }))) sync(); }
 // 소식을 누르면 페이지를 새로 열지 않고 바로 카드로 만든다
 if (!$('news').children.length) $('news').innerHTML = newsHtml(changes);

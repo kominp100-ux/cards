@@ -38,6 +38,19 @@ AI를 쓰지 않고 `public/js/change.js`가 계산합니다.
 
 새 주 답이 나오면 서버(`server/watch.mjs`)가 10분마다 조금씩 살펴봅니다. 일요일은 GenRank 한도가 적어 인기 소재부터 보고, 나머지는 월요일에 이어서 봅니다.
 
+## 폰에서 내 PC의 AI 쓰기
+
+PC에서 로컬 AI를 연결하고 "폰에서도 쓰기"를 누르면 QR이 나옵니다. 폰 카메라로 찍으면 폰에서 고른 소재의 문구와 그림을 PC가 만들어 폰으로 보냅니다.
+
+```
+폰  <-->  서버 (server/relay.mjs)  <-->  PC에 열린 사이트 (public/js/relay.js)  <-->  로컬 AI
+```
+
+- 서버는 문구와 그림을 저장하지 않고 전달만 합니다. 저장하는 것은 PC를 알아보는 무작위 열쇠뿐이고, 30일 동안 쓰지 않으면 지웁니다.
+- 폰은 "문구 만들기"와 "그림 만들기"만 시킬 수 있습니다. PC에서 연결을 끊으면 그 QR은 더 쓸 수 없습니다.
+- 도중에 폰 화면이 꺼지거나 인터넷이 끊겨도 다시 이어지면 하던 그림을 이어서 받습니다.
+- PC가 켜져 있고 사이트가 열려 있어야 합니다. 탭은 뒤로 숨겨도 됩니다.
+
 ## 결과가 없거나 느릴 때
 
 | 상황 | 화면에 나오는 것 |
@@ -65,6 +78,7 @@ AI를 쓰지 않고 `public/js/change.js`가 계산합니다.
 |---|---|
 | 화면, 템플릿 편집, 소재 고르기, 카드 그림 만들기 | 방문자 브라우저 (`public/`) |
 | 소재별 페이지의 첫 HTML, 사이트맵 | Cloudflare Workers (`server/page.mjs`) |
+| 폰과 PC 잇기 | Cloudflare Durable Objects (`server/relay.mjs`) |
 | 매주 바뀐 답 찾기 | Cloudflare Workers 예약 작업 (`server/watch.mjs`) |
 | GenRank API 호출, 답변 저장, 검색 | Cloudflare Workers + D1 (`server/`) |
 | 제목과 보조 문장 (Qwen3 4B), 배경 그림 (Z-Image-Turbo) | 방문자 PC의 ComfyUI |
@@ -90,8 +104,9 @@ GENRANK_API_KEY=발급받은_키
 npm run dev
 ```
 
-http://localhost:8787 을 엽니다. 로컬 AI를 쓰려면 사이트에서 "로컬 AI 켜기 파일"을 받아 실행합니다(윈도우와 ComfyUI 필요, 모델 약 21GB, 그래픽카드 메모리 16GB와 메모리 16GB인 PC에서 시험). 윈도우가 막으면 파일 속성에서 "차단 해제"에 체크합니다.
+http://localhost:8787 을 엽니다. 폰 연결은 Cloudflare 서버가 필요해 `npx wrangler dev`로 실행할 때만 됩니다. 로컬 AI를 쓰려면 사이트에서 "로컬 AI 켜기 파일"을 받아 실행합니다(윈도우와 ComfyUI 필요, 모델 약 21GB, 그래픽카드 메모리 16GB와 메모리 16GB인 PC에서 시험). 윈도우가 막으면 파일 속성에서 "차단 해제"에 체크합니다.
 
-## 글꼴
+## 글꼴과 가져온 코드
 
-Pretendard (SIL Open Font License 1.1, `public/fonts/LICENSE.txt`)
+- Pretendard (SIL Open Font License 1.1, `public/fonts/LICENSE.txt`)
+- QR 만들기: qrcode-generator 2.0.4, Kazuhiko Arase (MIT, `public/js/qrcode.js`, `public/js/qrcode.LICENSE.txt`)

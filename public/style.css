@@ -94,3 +94,7 @@ header .who{font-weight:800;font-size:17px;margin-bottom:2px}
 .grid4{border-top:3px solid var(--ink);padding-top:14px;margin-top:26px}.grid4 h3{font-size:18px;font-weight:800;margin:0 0 4px}.grid4 table{width:100%;border-collapse:collapse;table-layout:fixed}.grid4 caption{text-align:left;color:var(--soft);font-size:15px;padding-bottom:6px}
 .grid4 th,.grid4 td{text-align:left;vertical-align:top;padding:10px 10px 10px 0;line-height:1.4;overflow-wrap:anywhere}.grid4 th{font-weight:500}.grid4 thead th{font-size:14px;color:var(--soft);vertical-align:bottom}.grid4 tbody tr{border-top:1px solid var(--line)}.grid4 td:last-child{font-weight:800}.grid4 .new{color:var(--red)}
 @media(max-width:600px){.grid4 th,.grid4 td{font-size:13px;padding-right:6px}.grid4 thead th{font-size:12px}}
+
+#pcBar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:6px 28px;padding:14px 16px;background:#fff;border-radius:6px}#pcBar p{flex:1 0 100%;font-weight:700}#pcBar p.bad{color:#a5142a}#pcMake{flex:1}
+#phoneHow{margin-top:12px}#share{margin-top:12px}#shareOn,#shareOff{width:100%}#shareBox{display:grid;gap:12px;justify-items:center}#qr{width:min(100%,240px);height:auto;border-radius:6px}#shareState{font-weight:700}
+@media(min-width:960px){#pcBar{margin-inline:48px}}

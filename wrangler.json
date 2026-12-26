@@ -12,6 +12,7 @@
       "/q/*",
       "/sitemap.xml",
       "/api/*",
+      "/relay",
       "/local-ai/*"
     ]
   },
@@ -20,6 +21,22 @@
       "binding": "DB",
       "database_name": "cardnews-lab",
       "database_id": "1ed9e827-040d-488d-b53a-98cb9be2d497"
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "RELAY",
+        "class_name": "Relay"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "Relay"
+      ]
     }
   ],
   "ratelimits": [

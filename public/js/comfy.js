@@ -1,4 +1,10 @@
-// 같은 PC에서 켜진 ComfyUI와 통신한다. 데이터는 이 PC 밖으로 나가지 않는다.
+// 같은 PC에서 켜진 ComfyUI와 통신한다. 폰을 연결했을 때만 relay.js가 결과를 폰으로 전달한다.
+// 탭을 뒤로 숨기면 브라우저가 시계를 1분에 한 번까지 늦춘다. 따로 도는 시계(Worker)는 늦춰지지 않는다
+let clock, turn = 0; const calls = new Map();
+export const sleep = (ms) => new Promise((ok) => {
+  try { if (!clock) { clock = new Worker(URL.createObjectURL(new Blob(['onmessage=(e)=>setTimeout(()=>postMessage(e.data[0]),e.data[1])'], { type: 'text/javascript' }))); clock.onmessage = (e) => { calls.get(e.data)?.(); calls.delete(e.data); }; } } catch { return void setTimeout(ok, ms); }
+  calls.set(++turn, ok); clock.postMessage([turn, ms]);
+});
 const PORTS = [8189, 8188];
 const MODELS = { text: ['gemma4_e4b_it_int8_convrot.safetensors', 'qwen_3_4b.safetensors'], clip: ['qwen_3_4b.safetensors', 'qwen_3_4b_fp8_mixed.safetensors'], unet: ['z_image_turbo_bf16.safetensors', 'z_image_turbo_int8_convrot.safetensors'], vae: ['ae.safetensors'] };
 export class LocalAI {
@@ -32,7 +38,7 @@ export class LocalAI {
     if (!r.ok) throw new Error('로컬 AI가 주문을 거절했습니다: ' + (await r.text()).slice(0, 200));
     const { prompt_id: id } = await r.json(); const t = Date.now(); let gone = 0;
     for (let n = 1; ; n++) {
-      await new Promise((s) => setTimeout(s, 500)); const sec = Math.round((Date.now() - t) / 1000); onTick(sec);
+      await sleep(500); const sec = Math.round((Date.now() - t) / 1000); onTick(sec);
       const h = (await this.get('/history/' + id))[id];
       if (h?.status?.status_str === 'error') throw new Error(h.status.messages?.find((m) => m[0] === 'execution_error')?.[1]?.exception_message || '로컬 AI 실행 오류');
       if (h) return h.outputs;

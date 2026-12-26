@@ -3,6 +3,10 @@ import { api, BAT, batFor } from './api.mjs';
 import { page, sitemap } from './page.mjs';
 import { Collector } from './collector.mjs';
 import { watch } from './watch.mjs';
+import { relay } from './relay.mjs';
+export { Relay } from './relay.mjs';
+// 방문자 주소는 저장하지 않는다. 날마다 달라지는 짧은 표식으로 바꿔 횟수만 센다.
+const whoOf = async (req, env) => { const ip = req.headers.get('cf-connecting-ip') || '', h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(new Date().toISOString().slice(0, 10) + ip + env.GENRANK_API_KEY)); return [...new Uint8Array(h).slice(0, 8)].map((x) => x.toString(16).padStart(2, '0')).join(''); };
 const d1 = (db) => ({
   get: (k) => db.prepare('SELECT v FROM kv WHERE k = ?').bind(k).first('v').then((v) => (v ? JSON.parse(v) : null)),
   put: (k, v, w = '') => db.prepare('INSERT INTO kv (k, v, w) VALUES (?1, ?2, ?3) ON CONFLICT (k) DO UPDATE SET v = ?2, w = ?3').bind(k, JSON.stringify(v), w).run(),
@@ -13,10 +17,10 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (url.pathname.startsWith('/api/')) {
-      // 방문자 주소는 저장하지 않는다. 날마다 달라지는 짧은 표식으로 바꿔 횟수만 센다.
-      const ip = req.headers.get('cf-connecting-ip') || '', h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(new Date().toISOString().slice(0, 10) + ip + env.GENRANK_API_KEY)), who = [...new Uint8Array(h).slice(0, 8)].map((x) => x.toString(16).padStart(2, '0')).join('');
+      const who = await whoOf(req, env);
       return api(req, { key: env.GENRANK_API_KEY, store: d1(env.DB), who, allow: env.RATE && (async () => (await env.RATE.limit({ key: who })).success) });
     }
+    if (url.pathname === '/relay') return relay(req, env, async () => !env.RATE || (await env.RATE.limit({ key: 'relay-' + await whoOf(req, env) })).success);
     if (url.pathname === '/sitemap.xml') return sitemap(url.origin, d1(env.DB));
     if (url.pathname === '/' || url.pathname.startsWith('/q/')) {
       const base = await env.ASSETS.fetch(new Request(url.origin + '/')); if (!base.ok) return base;
