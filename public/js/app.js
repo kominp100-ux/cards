@@ -16,20 +16,22 @@ const keep = () => { try { localStorage.setItem(KEY, JSON.stringify({ tpl: S.tpl
 
 const [questions, examples, pictures] = await Promise.all([fetch('data/questions.json').then((r) => r.json()), fetch('examples/examples.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({})), fetch('pictures/list.json').then((r) => (r.ok ? r.json() : [])).then((l) => new Set(l)).catch(() => new Set())]);
 // 미리 그려 둔 그림: 소재 전용이 없으면 그 분야의 공용 그림을 쓴다
-const pictureOf = (x) => { const k = [x.q.slug, `field-${x.field}`].find((n) => pictures.has(n)); return k && `pictures/${k}.jpg`; };
+const pictureOf = (x) => { const k = [x.q.slug, `field-${x.field}`].find((n) => pictures.has(n)); return x.q.slug in examples ? `examples/${x.q.slug}.jpg` : k && `pictures/${k}.jpg`; };
 const facts = Object.fromEntries(questions.map((q) => [q.slug, computeFacts(q)]));
 let mine = await allTemplates().catch(() => []);
 const list = () => [...TEMPLATES, ...mine], tpl = () => list().find((t) => t.id === S.tpl) || TEMPLATES[0];
 const accentOf = (t) => S.accents[t.id] || t.accent, accent = () => accentOf(tpl());
 const ready = () => Promise.all(mine.flatMap((t) => t.pages).map((p) => p.bgImg && loadBg(p.bgImg)));
 const loadImg = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+// 준비된 그림의 2~4번째 장(pictures/이름_2.jpg). 없으면 첫 그림을 다르게 잘라 쓴다
+const fillMore = (src, more) => { const k = src.split('/').pop().slice(0, -4); return Promise.all([2, 3, 4].filter((n) => pictures.has(`${k}_${n}`)).map(async (n) => { const i = await loadImg(`pictures/${k}_${n}.jpg`).catch(() => null); if (i) more[n] = i; })); };
 
 // 자동으로 모은 소재는 준비된 예시가 없으므로 항상 로컬 방식이다
 const found = {}, modeOf = (slug) => (found[slug] ? 'local' : S.mode);
 // 그림을 다시 만들어도 전 그림을 남긴다. pics: [{ image: 그림 설명, blob 또는 src, moreBlobs, img, more }], at: 지금 보는 것
 const KEEP = 5, imgOf = async (b) => { const u = URL.createObjectURL(b); try { return await loadImg(u); } finally { URL.revokeObjectURL(u); } };
 async function openPic(w, n) {
-  const p = w.pics[n]; if (!p.img) { const more = {}; for (const [k, b] of Object.entries(p.moreBlobs || {})) more[k] = await imgOf(b); p.more = more; p.img = await (p.blob ? imgOf(p.blob) : loadImg(p.src)); }
+  const p = w.pics[n]; if (!p.img) { const more = {}; for (const [k, b] of Object.entries(p.moreBlobs || {})) more[k] = await imgOf(b); if (p.src) await fillMore(p.src, more); p.more = more; p.img = await (p.blob ? imgOf(p.blob) : loadImg(p.src)); }
   w.at = n; w.img = p.img; w.blob = p.blob; w.more = p.more; w.moreBlobs = p.moreBlobs; if (p.image) w.image = p.image;
 }
 // 소재마다, 방식(예시/로컬)마다 작업 내용을 따로 보관한다
@@ -39,11 +41,11 @@ const work = (slug = S.slug, mode = modeOf(slug)) => (S.work[slug + mode] ??= ((
     const old = found[slug]?.work, w = { ...base, ...(old && { title: old.title, sub: old.sub, image: old.image, edits: old.edits || {} }), img: null };
     w.pics = old?.pics ? old.pics.map((p) => ({ ...p, more: {} })) : old?.blob ? [{ image: old.image, blob: old.blob, moreBlobs: old.more || {}, more: {} }] : []; w.at = Math.min(old?.at ?? 0, w.pics.length - 1);
     if (w.pics.length) openPic(w, w.at).then(() => { if (w === work()) draw(); }).catch(() => {});
-    else if (found[slug]) { w.src = pictureOf(found[slug]); if (w.src) loadImg(w.src).then((i) => { w.img ??= i; if (w === work()) draw(); }).catch(() => {}); }
+    else if (found[slug]) { w.src = pictureOf(found[slug]); if (w.src) Promise.all([loadImg(w.src), fillMore(w.src, w.more)]).then(([i]) => { w.img ??= i; if (w === work()) draw(); }).catch(() => {}); }
     return w;
   }
   const w = { ...base, ...(ex && { title: ex.title, sub: ex.sub, image: ex.image }), img: null };
-  if (ex) loadImg(`examples/${slug}.jpg`).then((i) => { w.img = i; if (w === work()) draw(); }).catch(() => {});
+  if (ex) Promise.all([loadImg(`examples/${slug}.jpg`), fillMore(`${slug}.jpg`, w.more)]).then(([i]) => { w.img = i; if (w === work()) draw(); }).catch(() => {});
   return w;
 })());
 const story = () => { const s = storyOf(facts[S.slug]), ed = work().edits; for (const k in s) Object.assign(s[k], ed[k]); return s; };

@@ -25,13 +25,15 @@ process.on('exit', stop); for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) proce
 
 let made = 0, sum = 0, fails = 0, hot = 0;
 try {
-  await start(); const todo = Object.entries(JSON.parse(readFileSync(at('scripts/scenes.json'), 'utf8'))).filter(([k]) => !existsSync(`${OUT}${k}-1.png`)); say(`그릴 것 ${todo.length}장, ${new Date(end).toLocaleTimeString('ko-KR', { hour12: false })}까지`);
+  await start(); const read = (f) => Object.entries(JSON.parse(readFileSync(at(f), 'utf8')));
+  // 첫 그림은 scenes.json, 두 번째부터는 scenes-more.json에 장면이 있다
+  const todo = [...read('scripts/scenes.json').map(([k, s]) => [`${k}-1`, s]), ...read('scripts/scenes-more.json').flatMap(([k, l]) => l.map((s, i) => [`${k}-${i + 2}`, s]))].filter(([k]) => !existsSync(`${OUT}${k}.png`)); say(`그릴 것 ${todo.length}장, ${new Date(end).toLocaleTimeString('ko-KR', { hour12: false })}까지`);
   for (const [k, s] of todo) {
     if (Date.now() > end) { say('정한 시간이 됐습니다'); break; }
     for (let c = heat(); c >= 80 && Date.now() < end; c = heat()) { say(`${c}도라서 1분 쉽니다`); hot++; await wait(60); }
     const t = Date.now();
     try {
-      const b = Buffer.from(await (await ai.image(prompt(s))).arrayBuffer()), f = `${OUT}${k}-1.png`; if (b.length < 5e4) throw new Error('그림이 비었습니다');
+      const b = Buffer.from(await (await ai.image(prompt(s))).arrayBuffer()), f = `${OUT}${k}.png`; if (b.length < 5e4) throw new Error('그림이 비었습니다');
       writeFileSync(f + '.tmp', b); renameSync(f + '.tmp', f); made++; fails = 0; const sec = (Date.now() - t) / 1000; sum += sec; say(`${made} ${k} ${sec.toFixed(0)}초 ${heat()}도`);
     } catch (e) {
       say(`실패 ${k}: ${e.message}`); if (++fails >= 4) throw new Error('계속 실패해서 멈춥니다');

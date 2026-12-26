@@ -33,7 +33,7 @@
 
 ## 미리 그려 둔 그림
 
-`public/pictures/`의 그림은 로컬 AI(Z-Image-Turbo)로 그렸습니다. 무엇을 그릴지(`scripts/scenes.json`)는 Claude가 적었습니다. 소재 전용 그림이 없으면 그 분야의 공용 그림을 씁니다.
+`public/pictures/`의 그림은 로컬 AI(Z-Image-Turbo)로 그렸습니다. 무엇을 그릴지(`scripts/scenes.json`, 2~4번째 장은 `scripts/scenes-more.json`)는 Claude가 적었습니다. 소재 전용 그림이 없으면 그 분야의 공용 그림을 씁니다.
 
 - 그리기: `node scripts/make-pictures.mjs 180` (분 단위, 멈춰도 이어서 그림)
 - 사이트용으로 줄이기: `python scripts/pack-pictures.py`
