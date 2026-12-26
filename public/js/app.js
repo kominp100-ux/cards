@@ -160,8 +160,11 @@ function pcShow(s) {
 }
 $('pcMake').onclick = () => { if (modeOf(S.slug) !== 'local') { document.querySelector('[name=mode][value=local]').checked = true; S.mode = 'local'; sync(); } $('both').click(); };
 $('pcOff').onclick = () => { remote.stop(); location.reload(); };
+// 준비된 그림을 그릴 때 쓴 장면 설명이 있으면 그것을 쓰고, 없는 소재만 로컬 AI가 정한다
+let scenes;
 async function scene(f, w) {
-  if (w.image.trim()) return; say('표지 그림에 놓을 것을 정하는 중');
+  if (w.image.trim()) return; scenes ??= await fetch('data/scenes.json').then((r) => (r.ok ? r.json() : {})).catch(() => null);
+  if (scenes?.[f.slug]) { w.image = scenes[f.slug]; if (w === work()) sync(); return; } say('표지 그림에 놓을 것을 정하는 중');
   w.image = parseScene(await ai.text(scenePrompt(f), SCENE_SYSTEM), f); if (w === work()) sync();
 }
 async function makeCopy(slug, w) {
@@ -196,7 +199,7 @@ const job = (fn) => async () => {
   } finally { lock(false); }
 };
 $('both').onclick = job(async (s, w) => { const note = await makeCopy(s, w); await makeImage(w); return note; });
-$('copyOnly').onclick = job(makeCopy); $('imgOnly').onclick = job((s, w) => makeImage(w));
+$('copyOnly').onclick = job(makeCopy); $('imgOnly').onclick = job(async (s, w) => { await scene(facts[s], w); return makeImage(w); });
 
 // --- 저장, 복사 ---
 const done = (m, ms = 4000) => { $('done').textContent = m; setTimeout(() => { if ($('done').textContent === m) $('done').textContent = ''; }, ms); };
