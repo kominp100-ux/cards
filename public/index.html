@@ -2,15 +2,17 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>카드뉴스 생성기</title>
-<meta name="description" content="여러 AI가 먼저 꼽은 답을 골라 내 템플릿으로 인스타용 카드뉴스를 만듭니다. 데이터 출처: GenRank.com">
+<base href="/">
+<!--meta--><title>카드뉴스 생성기</title>
+<meta name="description" content="여러 AI가 먼저 꼽은 답을 골라 내 템플릿으로 인스타용 카드뉴스를 만듭니다. 데이터 출처: GenRank.com"><!--/meta-->
 <link rel="icon" href="favicon.svg">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
   <h1>카드뉴스 생성기</h1>
-  <p>여러 AI가 먼저 꼽은 답을 골라 내 템플릿으로 카드뉴스를 만듭니다.</p>
+  <p class="who">일요일 밤, 이번 주에 올릴 카드뉴스를 아직 못 정했다면</p>
+  <p>여러 AI의 답이 갈린 이야기를 골라 내 템플릿으로 카드 5장을 만듭니다. 인스타 계정을 운영하는 분을 위한 곳입니다.</p>
 </header>
 
 <section id="pick" aria-label="소재 고르기">
@@ -22,14 +24,14 @@
 </section>
 
 <main aria-label="카드 미리보기">
-  <p id="question"></p>
+  <p id="question"><!--question--><!--/question--></p>
+  <p id="wait" role="status">카드를 그리는 중입니다.</p>
   <div id="cards" tabindex="0" aria-label="카드, 옆으로 넘겨 보기"></div>
   <div class="bar">
-    <button id="save" class="main">카드 저장</button>
-    <button id="caption">게시글 문구 복사</button>
+    <ol class="steps" aria-label="올리는 순서"><li><button id="save" class="main">카드 저장</button></li><li><button id="caption">게시글 문구 복사</button></li><li><a class="btn" href="https://www.instagram.com/" target="_blank" rel="noopener">인스타그램 열기</a></li></ol>
     <span id="done" role="status"></span>
   </div>
-  <p class="src">출처: GenRank.com, <span id="week"></span>. AI의 답변을 모은 것이며 특정 브랜드를 추천하지 않습니다.</p>
+  <p class="src" id="src"><!--source-->출처: GenRank.com. AI의 답변을 모은 것이며 특정 브랜드를 추천하지 않습니다.<!--/source--></p>
 </main>
 
 <section id="auto" aria-label="소재 자동으로 받기">
@@ -91,6 +93,13 @@
     <label for="scene" id="scenebox" hidden>그림 설명 (영어) <textarea id="scene" rows="2" maxlength="300"></textarea></label>
   </section>
 </div>
+
+<article id="read" aria-label="카드에 담긴 내용과 근거"><!--read--><!--/read--></article>
+
+<nav id="more" aria-labelledby="h-more">
+  <h2 id="h-more">이번 주에 골라 둔 소재</h2>
+  <ul><!--week--><!--/week--></ul>
+</nav>
 
 <dialog id="editor" aria-label="템플릿 편집기">
   <div class="ebar">

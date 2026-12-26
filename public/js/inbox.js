@@ -37,7 +37,7 @@ export async function startInbox(app) {
       return li;
     }));
   }
-  const badge = () => { const n = items.filter((x) => x.fresh).length; document.title = (n ? `(${n}) ` : '') + '카드뉴스 생성기'; };
+  const badge = () => { const n = items.filter((x) => x.fresh).length; document.title = (n ? `(${n}) ` : '') + app.pageTitle(); };
 
   function settings() {
     const s = read();
@@ -55,17 +55,23 @@ const from = s.fields.map((f) => names[f]).filter(Boolean).join(' / '), run = s.
     items = [...fresh, ...items]; const old = items.slice(MAX).filter((x) => x.id !== current && !fresh.includes(x)); items = items.filter((x) => !old.includes(x)); for (const x of old) app.drop(x.id);
     let kept = true; await putItems(fresh).then(() => removeItems(old.map((x) => x.id))).catch(() => (kept = false)); show(); badge(); return kept;
   }
-  const ask = async (path, body, fail) => { const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }), d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || fail); return d; };
+  // tell: 오래 걸릴 때 화면에 알리는 함수
+  const ask = async (path, body, fail, tell) => {
+    const t = [[6000, 'GenRank에서 답변을 받고 있습니다. 조금 더 걸립니다.'], [20000, '평소보다 오래 걸리고 있습니다. 1분 안에 끝나지 않으면 멈추고 알려 드립니다.']].map(([ms, m]) => setTimeout(() => tell?.(m), ms));
+    try {
+      const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(60000) }), d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || fail); return d;
+    } catch (e) { throw e.name === 'TimeoutError' ? new Error('1분 동안 답이 오지 않아 멈췄습니다. 잠시 뒤 다시 해 주세요.') : e; } finally { t.forEach(clearTimeout); }
+  };
   const OFFLINE = '서버에 연결하지 못했습니다. 사이트가 켜져 있는지 확인해 주세요.';
 
   // 답변을 네 개씩 나눠 받는다
-  async function stories(slugs, fail) { const out = []; for (let i = 0; i < slugs.length; i += 4) out.push(...(await ask('/api/stories', { slugs: slugs.slice(i, i + 4) }, fail)).list); return out; }
+  async function stories(slugs, fail, tell) { const out = []; for (let i = 0; i < slugs.length; i += 4) out.push(...(await ask('/api/stories', { slugs: slugs.slice(i, i + 4) }, fail, tell)).list); return out; }
   // 이름이 나뉜 브랜드가 카드에 나오면 서버에서 정확한 횟수를 받는다
-  async function exact(q, f) { const names = Object.keys(splitNames(q, cardNames(f))); if (names.length) q.merged = (await ask('/api/recount', { slug: q.slug, names }, '언급 횟수를 세지 못했습니다. 잠시 뒤 다시 해 주세요.')).merged; }
+  async function exact(q, f, tell) { const names = Object.keys(splitNames(q, cardNames(f))); if (names.length) q.merged = (await ask('/api/recount', { slug: q.slug, names }, '언급 횟수를 세지 못했습니다. 잠시 뒤 다시 해 주세요.', tell)).merged; }
   async function gather(fields, seen, fail) {
-    const { week, look } = await ask('/api/plan', { fields, seen }, fail), field = Object.fromEntries(look.map((x) => [x.slug, x.field])), qs = look.length ? await stories(look.map((x) => x.slug), fail) : [], picks = [];
+    const { week, look } = await ask('/api/plan', { fields, seen }, fail, note), field = Object.fromEntries(look.map((x) => [x.slug, x.field])), qs = look.length ? await stories(look.map((x) => x.slug), fail, note) : [], picks = [];
     for (const p of pickBest(qs.map((q) => ({ q, field: field[q.slug] })))) {
-      try { await exact(p.q, p.f); } catch (e) { if (picks.length) break; throw e; }
+      try { await exact(p.q, p.f, note); } catch (e) { if (picks.length) break; throw e; }
       const again = judge(p.q); if (again) picks.push({ q: p.q, field: p.field, reason: again.reason });
     }
     return { week, picks, looked: look.map((x) => x.slug) };
@@ -77,12 +83,12 @@ const from = s.fields.map((f) => names[f]).filter(Boolean).join(' / '), run = s.
   $('find').onsubmit = async (ev) => {
     ev.preventDefault(); const q = $('findText').value.trim(), my = ++turn; $('findList').replaceChildren(); if (!q) return say('찾을 소재를 적어 주세요.', true); say('찾는 중입니다.');
     try {
-      const { hits, close, group } = await ask('/api/search', { q }, '찾지 못했습니다. 잠시 뒤 다시 해 주세요.'); if (my !== turn) return; // 그사이 다시 검색했으면 버린다
-      const ready = app.examples(q).filter((e) => !hits.some((h) => h.slug === e.slug)), list = [...ready, ...hits].slice(0, 8);
-      say(!list.length ? `"${q}"에 맞는 소재가 없습니다. 더 짧은 말로 찾아보세요. 의료, 금융, 술, 효능 관련 소재는 넣지 않았습니다.` : close && !ready.length ? `"${q}"에 딱 맞는 소재가 없어 비슷한 것을 보여 드립니다.` : group && !ready.length ? `"${q}"만 다룬 소재는 없어 "${group}" 분야의 소재를 보여 드립니다. 하나를 골라 주세요.` : `${list.length}개를 찾았습니다.`);
+      const { hits, close, group } = await ask('/api/search', { q }, '찾지 못했습니다. 잠시 뒤 다시 해 주세요.', say); if (my !== turn) return; // 그사이 다시 검색했으면 버린다
+      const ready = app.examples(q).filter((e) => !hits.some((h) => h.slug === e.slug)), none = !ready.length && !hits.length, list = none ? app.examples('').slice(0, 3) : [...ready, ...hits].slice(0, 8);
+      say(none ? `"${q}"에 맞는 소재가 없습니다. 더 짧은 말로 찾거나 아래 소재로 만들어 보세요. 의료, 금융, 술, 효능 관련 소재는 넣지 않았습니다.` : close && !ready.length ? `"${q}"에 딱 맞는 소재가 없어 비슷한 것을 보여 드립니다.` : group && !ready.length ? `"${q}"만 다룬 소재는 없어 "${group}" 분야의 소재를 보여 드립니다. 하나를 골라 주세요.` : `${list.length}개를 찾았습니다.`);
       $('findList').replaceChildren(...list.map((h) => { const b = node('button', { type: 'button' }, node('strong', { textContent: h.topic }), node('span', { textContent: h.text })); b.onclick = () => choose(h, b); return node('li', {}, b); }));
       // 딱 맞는 소재가 있으면 바로 카드로 만든다. 답변이 모자란 소재면 다음 것으로 넘어간다
-      if ((!close && !group) || ready.length) for (const h of list.slice(0, 3)) { if (my !== turn) return; const b = [...$('findList').querySelectorAll('button')].find((x) => x.firstChild.textContent === h.topic); if (!b || (await choose(h, b, true)) !== 'skip') break; }
+      if (!none && ((!close && !group) || ready.length)) for (const h of list.slice(0, 3)) { if (my !== turn) return; const b = [...$('findList').querySelectorAll('button')].find((x) => x.firstChild.textContent === h.topic); if (!b || (await choose(h, b, true)) !== 'skip') break; }
     } catch (e) { if (my === turn) say(e instanceof TypeError ? OFFLINE : e.message, true); }
   };
   async function choose(h, b, first) {
@@ -92,11 +98,11 @@ const from = s.fields.map((f) => names[f]).filter(Boolean).join(' / '), run = s.
     if (app.ready(h.slug)) { on(); return say(`준비된 예시로 "${h.topic}" 카드를 보여 드립니다.${more()}`); }
     const list = [...$('findList').querySelectorAll('button')]; list.forEach((x) => (x.disabled = true)); say(`"${h.topic}" 답변을 가져오는 중입니다.`);
     try {
-      const [q] = await stories([h.slug], '가져오지 못했습니다. 잠시 뒤 다시 해 주세요.'), can = q && usable(q); if (can) await exact(q, can.f);
+      const [q] = await stories([h.slug], '가져오지 못했습니다. 잠시 뒤 다시 해 주세요.', say), can = q && usable(q); if (can) await exact(q, can.f, say);
       if (my !== turn) return;
       const pick = can && { q, field: h.field, reason: usable(q).reason }; if (!pick) { b.closest('li').remove(); say(`"${h.topic}"은 이번 주 답변이 모자라 카드로 만들 수 없습니다. 다른 소재를 골라 주세요.`, true); return 'skip'; }
       const id = `${pick.q.slug}@${pick.q.week}`; if (!items.some((x) => x.id === id)) await keep([{ id, at: Date.now(), n: 0, fresh: false, picked: true, ...pick }]);
-      on(); say(`"${h.topic}" 카드를 만들었습니다.${more()}`); app.make(id, first);
+      on(); say(`"${h.topic}" 카드를 만들었습니다.${more()}`); app.make(id, first); return true;
     } catch (e) { if (my === turn) say(e instanceof TypeError ? OFFLINE : e.message, true); } finally { list.forEach((x) => (x.disabled = false)); }
   }
 
@@ -135,6 +141,12 @@ const from = s.fields.map((f) => names[f]).filter(Boolean).join(' / '), run = s.
   settings(); show(); badge(); check(); arm(); setInterval(check, 20000); document.addEventListener('visibilitychange', () => document.hidden || check());
 
   return {
+    badge,
+    // 소재 주소로 들어왔을 때: 전에 받아 둔 것이 있으면 그대로, 없으면 답변을 받아 카드로 만든다
+    async open(h) {
+      const b = node('button', { type: 'button' }, node('strong', { textContent: h.topic }), node('span', { textContent: h.text })); b.onclick = () => choose(h, b); $('findList').replaceChildren(node('li', {}, b));
+      return (await choose(h, b, true)) === true;
+    },
     mark(id) { current = id; [...$('inbox').children].forEach((li, i) => (items[i]?.id === id ? li.setAttribute('aria-current', 'true') : li.removeAttribute('aria-current'))); },
     async save(id, w) { const x = items.find((y) => y.id === id); if (!x) return; x.work = { title: w.title, sub: w.sub, image: w.image, edits: w.edits, at: w.at, pics: (w.pics || []).map(({ image, src, blob, moreBlobs }) => ({ image, src, blob, moreBlobs })) }; await putItems([x]).catch(() => {}); show(); },
   };

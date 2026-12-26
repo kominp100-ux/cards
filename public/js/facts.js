@@ -18,15 +18,15 @@ export function computeFacts(q) {
   const ids = new Set(q.models.map((m) => m.id));
   const nameOf = Object.fromEntries(q.models.map((m) => [m.id, m.name]));
   // 언급 횟수: 지금 측정하는 AI만. 이름이 나뉜 브랜드는 build-data가 주별 기록으로 정확히 합쳐 둔 값(merged)을 쓴다.
-  const count = {}, trials = {};
+  const count = {}, trials = {}, parts = {};
   for (const c of q.cells) {
     if (!ids.has(c.model)) continue;
     trials[c.model] = Math.max(trials[c.model] || 0, c.trials);
-    const b = brand(c.name); (count[b] ??= {})[c.model] = Math.max(count[b][c.model] || 0, c.mentions);
+    const b = brand(c.name); (count[b] ??= {})[c.model] = Math.max(count[b][c.model] || 0, c.mentions); if (c.mentions) (parts[b] ??= {})[c.name] = (parts[b][c.name] || 0) + c.mentions;
   }
   const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
   const total = sum(trials);
-  const mentions = Object.entries(count).map(([name, o]) => ({ name, n: q.merged[name] ?? sum(o) })).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'ko'));
+  const mentions = Object.entries(count).map(([name, o]) => ({ name, n: q.merged[name] ?? sum(o), ...(name in q.merged && { parts: Object.entries(parts[name] || {}).sort((a, b) => b[1] - a[1]) }) })).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'ko'));
   const pop = Object.fromEntries(mentions.map((m) => [m.name, m.n]));
 
   // 1순위: 같은 1순위가 여럿이면 모두 남긴다(공동 1순위).

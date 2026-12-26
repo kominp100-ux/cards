@@ -1,5 +1,6 @@
 // Cloudflare에서 도는 서버. 화면 파일은 ASSETS가, 데이터 저장은 D1이 맡는다.
 import { api, BAT, batFor } from './api.mjs';
+import { page, sitemap } from './page.mjs';
 const d1 = (db) => ({
   get: (k) => db.prepare('SELECT v FROM kv WHERE k = ?').bind(k).first('v').then((v) => (v ? JSON.parse(v) : null)),
   put: (k, v, w = '') => db.prepare('INSERT INTO kv (k, v, w) VALUES (?1, ?2, ?3) ON CONFLICT (k) DO UPDATE SET v = ?2, w = ?3').bind(k, JSON.stringify(v), w).run(),
@@ -13,6 +14,13 @@ export default {
       // 방문자 주소는 저장하지 않는다. 날마다 달라지는 짧은 표식으로 바꿔 횟수만 센다.
       const ip = req.headers.get('cf-connecting-ip') || '', h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(new Date().toISOString().slice(0, 10) + ip + env.GENRANK_API_KEY)), who = [...new Uint8Array(h).slice(0, 8)].map((x) => x.toString(16).padStart(2, '0')).join('');
       return api(req, { key: env.GENRANK_API_KEY, store: d1(env.DB), who, allow: env.RATE && (async () => (await env.RATE.limit({ key: who })).success) });
+    }
+    if (url.pathname === '/sitemap.xml') return sitemap(url.origin, d1(env.DB));
+    if (url.pathname === '/' || url.pathname.startsWith('/q/')) {
+      const base = await env.ASSETS.fetch(new Request(url.origin + '/')); if (!base.ok) return base;
+      const html = await base.text(), type = { 'Content-Type': 'text/html; charset=utf-8' };
+      // 저장소에 문제가 있어도 사이트는 열리게 한다
+      return page(url, d1(env.DB), html, env.GENRANK_API_KEY).catch((e) => { console.error('페이지 만들기 실패:', e.message); return new Response(html, { headers: type }); });
     }
     const r = await env.ASSETS.fetch(req);
     if (url.pathname !== BAT || r.status !== 200 || req.method !== 'GET') return r;

@@ -7,6 +7,8 @@ import { openEditor } from './editor.js';
 import { allTemplates, putTemplate, removeTemplate } from './store.js';
 import { storyOf, sayOf, picsOf, SAY } from './story.js';
 import { startInbox, made } from './inbox.js';
+import { readHtml, questionHtml, sourceHtml, hook, pageTitle } from './read.js';
+import { splitNames, cardNames } from './pick.js';
 
 const $ = (id) => document.getElementById(id), KEY = 'cardnews:v1';
 const saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
@@ -14,7 +16,11 @@ const S = { slug: null, mode: 'example', tpl: saved.tpl || 'magazine', accents: 
 const ai = new LocalAI(); let inbox = null;
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify({ tpl: S.tpl, accents: S.accents, account: S.account })); } catch { /* 저장 못 해도 동작은 한다 */ } };
 
-const [questions, examples, pictures] = await Promise.all([fetch('data/questions.json').then((r) => r.json()), fetch('examples/examples.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({})), fetch('pictures/list.json').then((r) => (r.ok ? r.json() : [])).then((l) => new Set(l)).catch(() => new Set())]);
+// 화면을 여는 동안 느리거나 실패하면 알려 준다
+const wait = (m, retry) => { $('wait').hidden = !m; $('wait').textContent = m || ''; $('wait').classList.toggle('bad', !!retry); if (retry) { const b = document.createElement('button'); b.type = 'button'; b.textContent = '다시 열기'; b.onclick = () => location.reload(); $('wait').append(' ', b); } };
+const slow = setTimeout(() => wait('인터넷이 느려 카드를 여는 데 시간이 걸리고 있습니다. 아래 글로 내용을 먼저 볼 수 있습니다.'), 5000);
+const want = document.body.dataset; // 소재 주소(/q/소재)로 들어왔을 때 서버가 적어 둔 것
+const [questions, examples, pictures] = await Promise.all([fetch('data/questions.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch((e) => { clearTimeout(slow); wait('카드를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.', true); throw e; }), fetch('examples/examples.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({})), fetch('pictures/list.json').then((r) => (r.ok ? r.json() : [])).then((l) => new Set(l)).catch(() => new Set())]);
 // 미리 그려 둔 그림: 소재 전용이 없으면 그 분야의 공용 그림을 쓴다
 const pictureOf = (x) => { const k = [x.q.slug, `field-${x.field}`].find((n) => pictures.has(n)); return x.q.slug in examples ? `examples/${x.q.slug}.jpg` : k && `pictures/${k}.jpg`; };
 const facts = Object.fromEntries(questions.map((q) => [q.slug, computeFacts(q)]));
@@ -60,10 +66,15 @@ function drawNow() {
   document.querySelectorAll('#templates button').forEach((b, i) => { const t = list()[i]; b.setAttribute('aria-checked', t === tpl()); renderPage(b.firstChild, t, accentOf(t), 0, d, .3); });
   $('save').textContent = `카드 ${n}장 저장`; $('tplMine').hidden = !tpl().custom;
 }
+// 고른 소재를 주소에 적어, 새로고침하거나 링크를 보내도 같은 소재가 열리게 한다
+let opened = false;
+function address(f) { const p = !opened && location.pathname === '/' ? '/' : `/q/${f.slug}`; if (location.pathname !== p) history.replaceState(null, '', p); opened = true; inbox?.badge(); }
 function sync() {
   const f = facts[S.slug], w = work();
   document.querySelectorAll('#topics button').forEach((b) => b.setAttribute('aria-checked', b.dataset.slug === S.slug));
-  $('question').textContent = `"${f.question}"라고 AI ${f.M}곳에 물은 답`; $('week').textContent = weekLabel(f.week);
+  $('question').innerHTML = questionHtml(f); $('src').innerHTML = sourceHtml(f); // 두 글 모두 read.js에서 특수문자를 바꿔 넣는다
+  const q = found[S.slug]?.q || questions.find((x) => x.slug === S.slug); $('read').innerHTML = readHtml(f, w.title, !Object.keys(splitNames(q, cardNames(f))).length);
+  address(f); clearTimeout(slow); wait('');
   $('title').value = w.title; $('sub').value = w.sub; $('scene').value = w.image; $('accent').value = accent();
   const local = modeOf(S.slug) === 'local'; $('local').hidden = $('scenebox').hidden = !local; $('exnote').hidden = local; $('seg').hidden = !!found[S.slug]; inbox?.mark(S.slug); showLines(); picNav(); draw();
 }
@@ -173,15 +184,18 @@ $('caption').onclick = async () => {
   try { await navigator.clipboard.writeText(t); done('게시글 문구를 복사했습니다'); } catch { done('복사하지 못했습니다. 브라우저의 클립보드 권한을 확인해 주세요'); }
 };
 
-S.slug = questions[0].slug; await ready();
+S.slug = (questions.find((q) => q.slug === want.slug) || questions[0]).slug; await ready();
 await Promise.all([500, 600, 700, 800, 900].map((w) => document.fonts.load(`${w} 40px "Pretendard Variable"`, '가A1'))).catch(() => {});
-sync();
+const later = want.slug && want.slug !== S.slug; // 준비된 예시가 아닌 소재는 답변을 받은 뒤에 그린다
+if (want.slug === '') $('findNote').textContent = '없는 소재 주소입니다. 대신 준비된 예시를 보여 드립니다.';
+if (!later) sync(); else wait(`"${want.topic}" 카드를 만드는 중입니다.`);
 
 // --- 소재 모으기 ---
 inbox = await startInbox({
   add(item) { found[item.id] = item; facts[item.id] ??= computeFacts(item.q); },
   drop(id) { if (S.slug === id) { S.slug = questions[0].slug; sync(); } delete found[id]; },
   title: (id) => baseCopy(facts[id]).title,
+  pageTitle: () => (opened && location.pathname !== '/' ? pageTitle(facts[S.slug].topic, hook(facts[S.slug])) : '카드뉴스 생성기'),
   busy: () => S.busy,
   examples: (q) => { const k = q.replace(/\s/g, ''); return questions.filter((x) => (x.topic + x.text).replace(/\s/g, '').includes(k)).map(({ slug, topic, text }) => ({ slug, topic, text })); },
   // 로컬 AI가 연결돼 있지 않으면 그림까지 있는 준비된 예시를 먼저 보여준다
@@ -198,3 +212,4 @@ inbox = await startInbox({
     say(ai.base ? '준비된 그림을 넣었습니다. "문구와 그림 만들기"를 누르면 내 PC의 AI로 새로 만듭니다.' : '템플릿에 내용과 준비된 그림을 넣었습니다. 이대로 저장해도 되고, 로컬 AI를 연결하면 문구와 그림을 새로 만들어 줍니다.');
   },
 });
+if (later) { clearTimeout(slow); if (!(await inbox.open({ slug: want.slug, topic: want.topic, text: want.text, field: want.field }))) sync(); }
