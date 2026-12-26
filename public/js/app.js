@@ -159,13 +159,14 @@ $('both').onclick = job(async (s, w) => { const note = await makeCopy(s, w); awa
 $('copyOnly').onclick = job(makeCopy); $('imgOnly').onclick = job((s, w) => makeImage(w));
 
 // --- 저장, 복사 ---
-const done = (m) => { $('done').textContent = m; setTimeout(() => { if ($('done').textContent === m) $('done').textContent = ''; }, 4000); };
+const done = (m, ms = 4000) => { $('done').textContent = m; setTimeout(() => { if ($('done').textContent === m) $('done').textContent = ''; }, ms); };
 $('save').onclick = async () => {
   drawNow();
   const files = await Promise.all([...document.querySelectorAll('#cards canvas')].map((c, i) => new Promise((ok) => c.toBlob((b) => ok(new File([b], `${facts[S.slug].topic}-${i + 1}.png`, { type: 'image/png' })), 'image/png'))));
   if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files })) { try { await navigator.share({ files }); return done('저장했습니다'); } catch (e) { if (e.name === 'AbortError') return; } }
-  for (const f of files) { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000); await new Promise((r) => setTimeout(r, 250)); }
-  done(`카드 ${files.length}장을 저장했습니다`);
+  for (const f of files) { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 12e4); await new Promise((r) => setTimeout(r, 250)); }
+  // 처음 여러 장을 받으면 브라우저가 허용할지 묻고, 허용하기 전에는 첫 장만 저장된다. 사이트는 그 결과를 알 수 없다
+  done(files.length > 1 ? `카드 ${files.length}장을 내려받습니다. 브라우저가 물으면 허용을 눌러 주세요. 1장만 저장됐다면 허용한 뒤 다시 눌러 주세요.` : '카드 1장을 저장했습니다', 15000);
 };
 $('caption').onclick = async () => {
   const t = caption(facts[S.slug], work().title, weekLabel(facts[S.slug].week), !!work().img);
