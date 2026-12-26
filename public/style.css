@@ -84,8 +84,7 @@ header .who{font-weight:800;font-size:17px;margin-bottom:2px}
 .bars th{width:46%}.bars td{display:grid;grid-template-columns:1fr 44px;align-items:center;gap:10px}.bars i{display:block;height:12px;background:var(--ink)}.bars b{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
 .proof blockquote{margin:8px 0 0;font-size:17px;line-height:1.65}.proof ul{list-style:none;margin:8px 0 0;padding:0}.proof li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;overflow-wrap:anywhere}.proof li+li{border-top:1px solid var(--line)}.proof li span{color:var(--soft);white-space:nowrap}.from{margin-top:12px;font-size:14px;color:var(--soft)}
 #more ul{list-style:none;margin:14px 0 0;padding:0;display:grid;column-gap:40px}#more a{display:grid;gap:2px;padding:14px 0;border-top:2px solid var(--line);text-decoration:none;font-weight:400}#more a:hover strong{text-decoration:underline;text-underline-offset:4px}#more small{color:#a5142a;font-weight:700;font-size:14px}#more strong{font-size:18px;font-weight:800;line-height:1.35}#more span{color:var(--soft);font-size:15px}
-@media(min-width:960px){body{grid-template-rows:auto auto auto auto auto 1fr auto auto}#news{grid-column:1}main{grid-row:1/7}#read,#more{grid-column:1/-1;padding-inline:48px}#read{border-top:3px solid var(--ink);margin-top:48px}.proof{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:56px}#more ul{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(min-width:1500px){.proof{grid-template-columns:repeat(4,minmax(0,1fr));column-gap:40px}}
+@media(min-width:960px){body{grid-template-rows:repeat(7,auto) 1fr}#news,#read,#more{grid-column:1}main{grid-row:1/9}}
 
 #news:empty{display:none}#news{padding:22px 28px 0}#news h2{font-size:24px;font-weight:900;line-height:1.25;letter-spacing:-.02em;margin-bottom:4px}#news ul{list-style:none;margin:14px 0 0;padding:0}
 #news li a{display:grid;gap:1px;padding:11px 0;border-top:2px solid var(--line);text-decoration:none;font-weight:400}#news li:last-child a{border-bottom:2px solid var(--line)}
@@ -94,13 +93,13 @@ header .who{font-weight:800;font-size:17px;margin-bottom:2px}
 #news li a:hover strong{text-decoration:underline;text-underline-offset:4px}#news [aria-current]{border-top-color:var(--red)!important;box-shadow:0 -1px 0 var(--red)}#news [aria-current] strong{color:var(--red)}.next{margin-top:12px;font-size:14px;color:var(--soft)}.next a{white-space:nowrap}
 .grid4{border-top:3px solid var(--ink);padding-top:14px;margin-top:26px}.grid4 h3{font-size:18px;font-weight:800;margin:0 0 4px}.grid4 table{width:100%;border-collapse:collapse;table-layout:fixed}.grid4 caption{text-align:left;color:var(--soft);font-size:15px;padding-bottom:6px}
 .grid4 th,.grid4 td{text-align:left;vertical-align:top;padding:10px 10px 10px 0;line-height:1.4;overflow-wrap:anywhere}.grid4 th{font-weight:500}.grid4 thead th{font-size:14px;color:var(--soft);vertical-align:bottom}.grid4 tbody tr{border-top:1px solid var(--line)}.grid4 td:last-child{font-weight:800}.grid4 .new{color:var(--red)}
-@media(max-width:600px){.grid4 th,.grid4 td{font-size:13px;padding-right:6px}.grid4 thead th{font-size:12px}}
+.grid4 th,.grid4 td{font-size:13px;padding-right:6px}.grid4 thead th{font-size:12px}
 
 #pcBar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:6px 28px;padding:14px 16px;background:#fff;border-radius:6px}#pcBar p{flex:1 0 100%;font-weight:700}#pcBar p.bad{color:#a5142a}#pcMake{flex:1}
 #phoneHow{margin-top:12px}#share{margin-top:12px}#shareOn,#shareOff{width:100%}#shareBox{display:grid;gap:12px;justify-items:center}#qr{width:min(100%,240px);height:auto;border-radius:6px}#shareState{font-weight:700}
 @media(min-width:960px){#pcBar{margin-inline:48px}}
-/* 아래로 내리면 근거가 붙어 있는 카드 위로 올라와 덮는다. 없으면 카드가 표를 가린다 */
-@media(min-width:960px){#read,#more{position:relative;z-index:1;background:#fff}}
-/* 근거는 한 줄로 접어 둔다. 글은 첫 HTML에 그대로 있다 */
-#read summary{display:flex;align-items:center;gap:12px;min-height:56px;font-size:18px;font-weight:800;cursor:pointer;list-style:none}#read summary::-webkit-details-marker{display:none}#read summary::after{content:"";width:9px;height:9px;border:solid var(--ink);border-width:0 2px 2px 0;transform:translateY(-3px) rotate(45deg)}#read [open]>summary::after{transform:translateY(3px) rotate(225deg)}#read summary:hover{text-decoration:underline;text-underline-offset:4px}
-#read{padding-top:10px}#read h2{margin-top:14px}#read .grid4{margin-top:40px}#more{padding-top:24px}@media(max-width:959px){#read{padding-top:0}#read details{border-block:2px solid var(--line)}#read [open]{padding-bottom:24px}}
+/* 근거와 더 보기는 왼쪽 열에 한 줄로 접어 둔다. 카드를 덮지 않는다. 글은 첫 HTML에 그대로 있다 */
+#read,#more{padding:0 28px}#read details,#more details{border-top:2px solid var(--line)}#more details{border-bottom:2px solid var(--line)}#more{padding-bottom:48px}#read [open],#more [open]{padding-bottom:22px}
+#read summary,#more summary{display:flex;align-items:center;justify-content:space-between;min-height:54px;font-size:17px;font-weight:800;cursor:pointer;list-style:none}#read summary::-webkit-details-marker,#more summary::-webkit-details-marker{display:none}
+#read summary::after,#more summary::after{content:"";width:9px;height:9px;border:solid var(--ink);border-width:0 2px 2px 0;transform:translateY(-3px) rotate(45deg);margin-right:4px}#read [open]>summary::after,#more [open]>summary::after{transform:translateY(3px) rotate(225deg)}
+#read h2{font-size:22px;margin-top:8px}#more ul{margin-top:4px}#more li:first-child a{border-top:0}#controls{padding-bottom:8px}

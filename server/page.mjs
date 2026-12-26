@@ -13,7 +13,7 @@ export function digest(q, extra = {}) {
   return { f: { ...f, names: f.names.slice(0, 40) }, title: baseCopy(f).title, reason, exact: !Object.keys(splitNames(q, cardNames(f))).length, pic: null, ...extra };
 }
 const swap = (html, name, inner) => html.replace(new RegExp(`(<!--${name}-->)[^]*?(<!--/${name}-->)`), (_, a, b) => a + inner + b);
-export const weekHtml = (list, now) => list.filter((x) => x.slug !== now).slice(0, 12).map((x) => `<li><a href="/q/${esc(x.slug)}"><small>${esc(x.reason)}</small><strong>${esc(x.title)}</strong><span>${esc(x.topic)}</span></a></li>`).join('');
+export const weekHtml = (list, now) => list.filter((x) => x.slug !== now).slice(0, 12).map((x) => `<li><a href="/q/${esc(x.slug)}"><strong>${esc(x.topic)}</strong><span>${esc(x.title)}</span></a></li>`).join('');
 
 export async function sitemap(origin, store) {
   const l = (await store.get('list')) || [], one = (p, w) => `<url><loc>${origin}${p}</loc>${w ? `<lastmod>${w}</lastmod>` : ''}</url>`;
