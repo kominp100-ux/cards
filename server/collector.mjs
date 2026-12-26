@@ -1,4 +1,4 @@
-// 소재 모으기와 검색의 서버 부분: 질문 목록과 답변을 받아 저장하고 전달한다. 고르는 일은 브라우저(pick.js)가 한다.
+// 소재와 답변의 서버 부분: 골라 둔 소재를 주고, 질문의 답변을 받아 저장하고 전달한다.
 // 무료 서버는 한 번에 10ms만 계산할 수 있어서 일을 잘게 나눴다. 요청마다 새로 만들어 쓴다.
 // store: get(k), put(k, 값, 주), many(ks) -> Map(k -> { w: 주, v: 글자 }), add(k, n) -> 더한 값
 import { client, shape, merge } from './genrank.mjs';
@@ -14,7 +14,7 @@ export const FIELDS = {
 // 효능을 말하게 되거나 술처럼 광고 제한이 있는 주제
 const AVOID = /지루성|두피염|아토피|질환|여드름|탈모|미백|효과|주름|다이어트|저칼로리|콜라겐|영양제|유산균|비타민|홍삼|치료|통증|생리|피임|와인|맥주|소주|위스키|막걸리|하이볼|전통주|칵테일|담배|성인/;
 // 한 달 한도 10,000회를 넘지 않게 하루 300회, 한 사람은 하루 100회까지만 쓴다
-const LOOK = 14, DAY_BUDGET = 300, WHO_BUDGET = 100, DAY = 864e5;
+const DAY_BUDGET = 300, WHO_BUDGET = 100, DAY = 864e5;
 const kst = (t) => new Date(t + 9 * 36e5).toISOString().slice(0, 10);
 
 // "맛있는 캡슐 커피 추천해 줘" -> "맛있는 캡슐 커피"
@@ -23,23 +23,6 @@ export const topicOf = (text) => {
     .replace(/\s*(은|는|이|가)?\s*(어디|어떤|뭐|무엇|누구|어느)[^]*$/, '').replace(/\s*(괜찮은|좋은|맛있는|쓸\s*만한|재밌는|재미있는)?\s*(거|것|곳|데)$/, '').replace(/\s*(브랜드|제품|프로그램)?\s*(순위|랭킹)$/, '').trim();
   return t.length >= 2 && t.length <= 22 ? t : null;
 };
-
-// 검색: 띄어쓰기를 무시하고 찾고, 없으면 같은 뜻의 말과 비슷한 글자로 찾는다
-const SAME = [['운동화', '러닝화', '스니커즈'], ['핸드폰', '휴대폰', '스마트폰'], ['카페', '커피숍', '커피'], ['치킨', '통닭'], ['버거', '햄버거'], ['에어팟', '이어폰'], ['랩탑', '노트북'], ['청소기', '로봇청소기'], ['화장품', '스킨케어', '코스메틱'], ['강아지', '반려견', '애견'], ['고양이', '반려묘'], ['아기', '유아', '신생아', '육아'], ['게임', '겜'], ['티비', 'tv', '텔레비전'], ['에이아이', 'ai', '인공지능'], ['호텔', '숙박', '숙소'], ['가방', '백팩', '명품백', '캐리어']];
-const flat = (s) => s.toLowerCase().replace(/[^0-9a-z가-힣]/g, ''), pairs = (s) => new Set([...s].slice(1).map((c, i) => s[i] + c));
-const IN_FIELD = 20; // 소재가 아니라 분야 이름에만 맞은 것
-export function match(query, list) {
-  const q = flat(query), words = query.toLowerCase().split(/\s+/).map(flat).filter((w) => w && !/^(추천|순위|브랜드|인기|좋은|제일|해줘|알려줘)$/.test(w)); if (!q) return { hits: [], close: false };
-  const alike = (w) => SAME.find((g) => g.includes(w)) || [], score = (x) => {
-    const t = flat(x.text), name = flat(x.fieldName), topic = flat(x.topic); if (topic === q) return 200; if (t.includes(q)) return 150 - topic.length;
-    if (words.length && words.every((w) => t.includes(w))) return 120 - topic.length; if (words.length && words.every((w) => t.includes(w) || alike(w).some((s) => t.includes(s)))) return 80 - topic.length / 2; return x.fieldName.split(', ').includes(query.trim()) ? IN_FIELD : q.length > 1 && name.includes(q) ? IN_FIELD - 1 : 0; };
-  let hits = list.map((x) => ({ x, s: score(x) })).filter((h) => h.s > 0), close = false;
-  // 딱 맞는 것이 없으면 낱말 하나라도 맞는 것, 그다음은 글자가 비슷한 것
-  if (!hits.length && words.length > 1) { close = true; hits = list.map((x) => ({ x, s: words.filter((w) => w.length > 1 && [w, ...alike(w)].some((s) => flat(x.text).includes(s))).length })).filter((h) => h.s); }
-  if (!hits.length && q.length > 1) { close = true; const p = pairs(q); hits = list.map((x) => { const t = pairs(flat(x.topic)); return { x, s: [...p].filter((g) => t.has(g)).length / p.size }; }).filter((h) => h.s > .5); }
-  hits.sort((a, b) => b.s - a.s || b.x.pop - a.x.pop); const top = hits[0];
-  return { hits: hits.slice(0, 8).map((h) => h.x), close, ...(!close && top?.s <= IN_FIELD && { group: top.x.fieldName }) };
-}
 
 export class Collector {
   constructor({ key, store, who = 'me', now = Date.now }) { Object.assign(this, { store, who, now }); this.api = client(key, (n) => this.spend(n)); }
@@ -76,11 +59,11 @@ export class Collector {
     return out;
   }
   async everything() { const m = new Map(); for (const l of Object.values(await this.indexes(Object.keys(FIELDS)))) for (const q of l) if (!m.has(q.slug)) m.set(q.slug, q); return m; }
-  // 1. 이번에 살펴볼 질문을 정한다. 이미 본 것은 뺀다.
-  async plan({ fields, seen }) {
-    const week = await this.week(), skip = new Set(seen), lists = Object.values(await this.indexes(fields)).map((l) => l.filter((q) => !skip.has(q.slug))), look = new Map();
-    for (let i = 0; look.size < LOOK && lists.some((l) => l[i]); i++) for (const l of lists) if (l[i] && look.size < LOOK && !look.has(l[i].slug)) look.set(l[i].slug, { slug: l[i].slug, field: l[i].field });
-    return { week, look: [...look.values()] };
+  // 1. 서버가 매주 골라 둔 소재: 답이 바뀐 것을 먼저, 그다음 답이 갈린 것(한 AI만 다르게 답한 것 포함)
+  async pool() {
+    const rows = await this.store.many(['changes', 'list']), v = (k) => (rows.has(k) ? JSON.parse(rows.get(k).v) : null), ch = v('changes'), list = v('list') || [], week = ch?.week || list[0]?.week || '', a = (ch?.list || []).map(({ slug, topic, field, kind, ai, from, to }) => ({ slug, topic, field, kind, ai, from, to })), used = new Set(a.map((x) => x.slug)), out = [...a];
+    for (const { slug, topic, field, title } of [...list.filter((x) => x.week === week), ...(ch?.odd || [])]) if (!used.has(slug)) { used.add(slug); out.push({ slug, topic, field, title }); }
+    return { week, list: out };
   }
   // 2. 질문의 답변을 준다. 이번 주에 받은 적이 있으면 저장해 둔 글자를 그대로 보낸다(계산 절약).
   async stories(slugs) {
@@ -99,6 +82,4 @@ export class Collector {
     const q = await this.store.get('q-' + slug); if (!q) return { merged: {} };
     const had = Object.keys(q.merged).length; await merge(this.api, q, names); if (Object.keys(q.merged).length > had) await this.store.put('q-' + slug, q, q.week); return { merged: q.merged };
   }
-  // 저장해 둔 질문 목록에서 찾는다. 목록 전체는 밖으로 내보내지 않고 최대 8개만 준다.
-  async search(query) { const { hits, close, group } = match(query, [...(await this.everything()).values()]); return { close, group, hits: hits.map(({ slug, text, topic, field }) => ({ slug, text, topic, field })) }; }
 }

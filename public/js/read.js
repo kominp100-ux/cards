@@ -16,15 +16,17 @@ export function changeHtml(c) {
 <p class="from">빨간 글씨가 지난주와 달라진 답입니다. AI는 같은 질문에도 답이 흔들릴 수 있으니, 인기나 판매량이 바뀌었다는 뜻은 아닙니다.</p><p class="from">GenRank 주별 기록에 있는 상위 10개 이름으로 견줬습니다.${c.skip?.length ? ` 그 밖의 이름을 먼저 꼽은 AI(${esc(c.skip.join(', '))})는 뺐습니다.` : ''}</p><p class="from">${esc(weekLabel(c.week))}, ${link(c.slug, 'GenRank의 주별 답변')}</p></section>
 `;
 }
-// 템플릿에 채울 이번 주 소재. 나머지는 아래 "더 보기"에 나온다
-export const NEWS = 4;
+// 찾아 둔 소재 한 줄. 자바스크립트가 없어도 소재 주소로 열린다
+export const lineOf = (x) => (x.from ? `${x.kind === 'lead' ? '가장 많이 꼽힌 답이 한 주 만에' : `${x.ai}의 답이 3주 만에`}: ${x.from} → ${x.to}` : x.title);
+export const topicHtml = (x, line, fresh) => `<li><a href="/q/${esc(x.slug)}" data-slug="${esc(x.slug)}"><strong>${esc(x.topic)}${fresh ? ' <em>새 소재</em>' : ''}</strong><span>${esc(line)}</span><b class="go">제작</b></a></li>`;
+export const NEWS = 5;
 export function newsHtml(ch, max = NEWS) {
   if (!ch?.list?.length) return '';
   const next = new Date(Date.parse(ch.week) + 6048e5).toISOString().slice(0, 10);
-  return `<h2 id="h-news">이번 주에 채울 소재</h2>
-<p class="soft">누르면 고른 템플릿에 바로 채워집니다. ${md(ch.week)} 주 질문 ${ch.checked}개 가운데 AI의 답이 바뀐 것부터 골랐습니다.</p>
-<ul>${ch.list.slice(0, max).map((c) => `<li><a href="/q/${esc(c.slug)}" data-slug="${esc(c.slug)}"><strong>${esc(c.topic)}</strong><span>${esc(c.kind === 'lead' ? '가장 많이 꼽힌 답이 한 주 만에' : `${c.ai}의 답이 3주 만에`)}: ${esc(c.from)} → ${esc(c.to)}</span></a></li>`).join('')}</ul>
-<p class="next">새 소재는 <b>${md(next)} 일요일</b>에 나옵니다. <a href="sunday.ics" download>매주 일요일 알림을 내 달력에 넣기</a></p>`;
+  return `<h2 id="h-news">찾아 둔 소재</h2>
+<p class="soft">매주 질문 ${ch.checked}개를 살펴 카드로 만들 만한 것을 골라 둡니다. 제작을 누르면 내 템플릿에 바로 채워집니다.</p>
+<ul>${ch.list.slice(0, max).map((c) => topicHtml(c, lineOf(c))).join('')}</ul>
+<p class="next">${md(ch.week)} 주 소재입니다. 다음 소재는 <b>${md(next)} 일요일</b>에 나옵니다. <a href="sunday.ics" download>일요일 알림을 내 달력에 넣기</a></p>`;
 }
 
 // f: computeFacts 결과, exact: 이름이 나뉜 브랜드까지 정확히 센 경우에만 횟수를 적는다

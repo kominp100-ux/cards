@@ -1,8 +1,8 @@
-// 모은 답변 중 카드로 만들 만한 것을 고른다. 계산이 많아 서버가 아니라 방문자 브라우저에서 한다. AI를 쓰지 않는다.
+// 답변이 카드로 만들 만한지 본다. AI를 쓰지 않는다.
 import { computeFacts, brand } from './facts.js';
 
 const reasonOf = (f) => (f.kind === 'all' ? 'AI가 모두 같은 답' : f.others.length === 1 ? `${f.others[0].ai}만 다른 답` : f.kind === 'most' ? `${f.M}곳 중 ${f.leaderVotes}곳이 같은 답` : `첫 답이 ${f.distinct}개로 갈림`);
-// 직접 검색해서 고른 소재는 재미를 따지지 않고, 카드 칸을 채울 수 있는지만 본다
+// 카드 칸을 다 채울 수 있는지 본다
 export function usable(q) { try { const f = computeFacts(q); return f.M >= 3 && f.top.length >= 3 && f.quote && f.domains.length ? { f, reason: reasonOf(f) } : null; } catch { return null; } }
 
 // 카드로 만들 만한지 점수를 매긴다. null이면 버린다.
@@ -14,13 +14,6 @@ export function judge(q) {
   if (f.distinct > 7 || f.firsts.some((x) => x.brands.length > 4) || f.names.slice(0, 5).some((n) => n.length > 28)) return null;
   const one = f.others.length === 1;
   return { f, reason: reasonOf(f), kind: f.kind, score: (one ? 45 : f.kind === 'all' ? 32 : f.kind === 'most' ? 28 : 15 + f.distinct * 4) + agree * 40 };
-}
-
-// 점수가 높은 것부터 고르되, 같은 이야기만 나오지 않게 비슷한 유형은 뒤로 미룬다. list: [{ q, field }]
-export function choose(list, max = 5) {
-  const good = list.map((x) => ({ ...x, ...judge(x.q) })).filter((x) => x.score), picks = [];
-  while (picks.length < max && good.length) { const n = (g) => picks.filter((p) => p.kind === g.kind).length * 8 + picks.filter((p) => p.field === g.field).length * 5; good.sort((a, b) => b.score - n(b) - (a.score - n(a))); picks.push(good.shift()); }
-  return picks;
 }
 
 // 한 브랜드가 여러 이름으로 나뉘어 있어 다시 세야 하는 것: { 이름: [번호들] }

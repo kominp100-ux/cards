@@ -13,6 +13,7 @@
       "/sitemap.xml",
       "/api/*",
       "/relay",
+      "/shot/*",
       "/local-ai/*"
     ]
   },
@@ -28,6 +29,10 @@
       {
         "name": "RELAY",
         "class_name": "Relay"
+      },
+      {
+        "name": "SHOT",
+        "class_name": "Shot"
       }
     ]
   },
@@ -36,6 +41,12 @@
       "tag": "v1",
       "new_sqlite_classes": [
         "Relay"
+      ]
+    },
+    {
+      "tag": "v2",
+      "new_sqlite_classes": [
+        "Shot"
       ]
     }
   ],

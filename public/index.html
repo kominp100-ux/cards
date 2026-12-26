@@ -12,7 +12,7 @@
 <header>
   <h1>카드뉴스 생성기</h1>
   <p class="who">일요일 밤, 이번 주에 올릴 카드뉴스를 아직 못 정했다면</p>
-  <p>템플릿은 한 번만 만드세요. 매주 새로 나오는 소재를 고르면 카드 5장이 알아서 채워집니다. 인스타 계정을 운영하는 분을 위한 곳입니다.</p>
+  <p>템플릿은 한 번만 만드세요. 소재는 알아서 찾아 두니 제작만 누르면 카드 5장이 채워집니다. 인스타 계정을 운영하는 분을 위한 곳입니다.</p>
 </header>
 
 <section id="tplBox" aria-labelledby="h-tpl">
@@ -38,31 +38,28 @@
     <ol class="steps" aria-label="올리는 순서"><li><button id="save" class="main">카드 저장</button></li><li><button id="caption">게시글 문구 복사</button></li><li><a class="btn" href="https://www.instagram.com/" target="_blank" rel="noopener">인스타그램 열기</a></li></ol>
     <span id="done" role="status"></span>
   </div>
+  <div id="ig" aria-label="인스타그램에 자동으로 게시" role="group" hidden>
+    <a class="btn" id="igOn" href="/api/ig/login">인스타그램 연결하고 바로 게시하기</a>
+    <button id="igPost" class="main" hidden>인스타그램에 게시</button><button id="igStop" hidden>멈추기</button>
+    <label id="igAutoBox" class="check" hidden><input type="checkbox" id="igAuto"> 제작이 끝나면 자동으로 게시</label>
+    <button id="igOff" hidden>연결 끊기</button>
+    <p id="igNote" role="status"></p>
+  </div>
   <div id="pcBar" aria-label="PC의 로컬 AI" role="group" hidden><p id="pcState" role="status"></p><button id="pcMake" class="main">PC의 AI로 새로 만들기</button><button id="pcOff">연결 끊기</button></div>
   <p class="src" id="src"><!--source-->출처: GenRank.com. AI의 답변을 모은 것이며 특정 브랜드를 추천하지 않습니다.<!--/source--></p>
 </main>
 
 <section id="news" aria-label="이번 주에 채울 소재"><!--news--><!--/news--></section>
 
-<section id="pick" aria-label="소재 고르기">
-  <form id="find" role="search" class="row"><label for="findText" class="grow">원하는 소재로 만들기 <input type="search" id="findText" maxlength="40" placeholder="예: 러닝화, 제습기, 텐트" autocomplete="off" enterkeyhint="go"></label><button id="findGo" class="main">카드 만들기</button></form>
-  <p id="findNote" class="soft" role="status"></p>
-  <ul id="findList" aria-label="찾은 소재"></ul>
-  <h2 id="h-topic">바로 볼 수 있는 예시</h2>
-  <div id="topics" class="chips" role="radiogroup" aria-labelledby="h-topic"></div>
-</section>
-
-<section id="auto" aria-label="소재 자동으로 받기">
-  <details id="autoBox"><summary><span>매일 소재 자동으로 받기</span><small id="autoState"></small></summary>
-    <p class="soft">관심 분야에서 카드로 만들 만한 이야기만 골라 옵니다.</p>
-    <div id="fields" class="chips small" role="group" aria-label="관심 분야"></div>
-    <button id="collect" class="main wide">지금 모으기</button>
-    <div class="times"><span id="timesLabel">매일 자동으로 모을 시간</span><div id="times" class="chips small" role="group" aria-labelledby="timesLabel"></div>
-      <div class="row"><label for="newTime" class="grow">시간 추가 <input type="time" id="newTime" value="09:00"></label><button id="addTime">추가</button></div>
-      <p class="soft" id="timeNote"></p></div>
-  </details>
+<section id="auto" aria-label="소재 예약">
+  <p id="empty" class="soft" hidden>찾아 둔 소재를 모두 만들었습니다.</p>
+  <button id="moreTopics">다른 소재 5개 더 보기</button>
   <p id="inNote" role="status"></p>
-  <h2 id="h-in" hidden>내 소재</h2>
+  <h2 id="h-auto">소재 예약</h2>
+  <div id="times" class="chips small" role="group" aria-label="예약한 시간"></div>
+  <div class="row"><label for="newTime" class="grow">매일 받을 시간 <input type="time" id="newTime" value="09:00"></label><button id="addTime" class="main">예약</button></div>
+  <p class="soft" id="timeNote"></p>
+  <h2 id="h-in" hidden>만든 카드</h2>
   <ul id="inbox" aria-labelledby="h-in"></ul>
 </section>
 
@@ -114,6 +111,7 @@
 
 <nav id="more" aria-label="소재 더 보기">
   <details><summary>소재 더 보기</summary>
+  <div id="topics" class="chips" role="radiogroup" aria-label="그림까지 준비된 소재"></div>
   <ul><!--week--><!--/week--></ul></details>
 </nav>
 

@@ -17,6 +17,15 @@ export function findChange(h, meta, week) {
   const one = rows.filter(({ b: l }) => l.every((x) => x.length === 1) && l[0][0] === l[1][0] && l[1][0] === l[2][0] && !alike(l[0][0], l[3][0]) && fit(l[0][0]) && fit(l[3][0])).map((r) => ({ ai: r.ai, from: r.b[0][0], to: r.b[3][0], stay: rows.filter((x) => x !== r && x.b[3].includes(r.b[0][0])).length })).sort((x, y) => y.stay - x.stay)[0];
   return one ? { ...base, kind: 'one', ...one, score: 30 + one.stay * 5 } : null;
 }
+// 바뀌지 않았어도 한 AI만 다르게 답했으면 소재로 골라 둔다. 표에서 빠진 AI가 있으면 틀릴 수 있어 고르지 않는다
+export function findOdd(h, meta, week) {
+  const name = Object.fromEntries(h.entities.map((e) => [e.id, brand(e.name)])), by = {}, all = new Set();
+  for (const p of h.points) if (p.week_start === week && LABEL[p.model_id] && name[p.entity_id]) { all.add(p.model_id); if (p.rank === 1) (by[p.model_id] ??= new Set()).add(name[p.entity_id]); }
+  const ids = Object.keys(by); if (ids.length < 5 || all.size > ids.length || ids.some((m) => by[m].size > 1)) return null;
+  const v = {}; for (const m of ids) (v[[...by[m]][0]] ??= []).push(LABEL[m]);
+  const [[a, l], [b, one] = [], ...rest] = Object.entries(v).sort((x, y) => y[1].length - x[1].length); if (rest.length || one?.length !== 1 || alike(a, b) || a.length > 22 || b.length > 22) return null;
+  return { slug: meta.slug, topic: meta.topic, field: meta.field, title: `AI ${l.length}곳은 ${a}, ${one[0]}만 ${b}`, score: l.length };
+}
 // 같은 분야가 이어지지 않게 놓는다. 그림이 장마다 준비된 예시(ready)는 앞에 둔다
 export function arrange(list) { const l = [...list].sort((a, b) => b.score - a.score), out = [], seen = {}; while (l.length) { const cost = (x) => x.score + (x.ready ? 15 : 0) - (seen[x.field] || 0) * 9; l.sort((a, b) => cost(b) - cost(a)); const x = l.shift(); seen[x.field] = (seen[x.field] || 0) + 1; out.push(x); } return out; }
 
