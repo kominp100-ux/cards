@@ -151,8 +151,8 @@ const job = (fn) => async () => {
   if (S.busy) return; const slug = S.slug, w = work(slug, 'local'); lock(true);
   try { const note = await fn(slug, w) || ''; await inbox.save(slug, w); say(`${note}${facts[slug].topic} 카드가 완성됐습니다.`); } // 저장까지 끝난 뒤에 알린다
   catch (e) {
-    const lost = e instanceof TypeError; if (lost) { $('offline').hidden = false; $('online').hidden = true; }
-    say(lost ? '로컬 AI와 연결이 끊겼습니다. 켜져 있는지 확인하고 다시 연결해 주세요.' : e.message, true);
+    const lost = e instanceof TypeError, stuck = e.name === 'TimeoutError'; if (lost || stuck) { $('offline').hidden = false; $('online').hidden = true; }
+    say(lost ? '로컬 AI와 연결이 끊겼습니다. 켜져 있는지 확인하고 다시 연결해 주세요.' : stuck ? '로컬 AI가 1분 동안 응답하지 않습니다. 로컬 AI 창을 닫고 다시 켠 뒤 연결해 주세요.' : e.message, true);
   } finally { lock(false); }
 };
 $('both').onclick = job(async (s, w) => { const note = await makeCopy(s, w); await makeImage(w); return note; });

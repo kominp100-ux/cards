@@ -2,7 +2,7 @@
 const PORTS = [8189, 8188];
 const MODELS = { text: ['gemma4_e4b_it_int8_convrot.safetensors', 'qwen_3_4b.safetensors'], clip: ['qwen_3_4b.safetensors', 'qwen_3_4b_fp8_mixed.safetensors'], unet: ['z_image_turbo_bf16.safetensors', 'z_image_turbo_int8_convrot.safetensors'], vae: ['ae.safetensors'] };
 export class LocalAI {
-  constructor() { this.base = null; }
+  constructor() { this.base = null; this.patience = 60000; } // 이 시간 동안 응답이 없으면 멈춘 것으로 본다
   // 결과: ok | blocked(켜져 있지만 우리 사이트를 막음) | off | models(모델 없음)
   async connect() {
     let blocked = false;
@@ -25,16 +25,19 @@ export class LocalAI {
     }
     return { state: blocked ? 'blocked' : 'off' };
   }
-  async get(p) { const r = await fetch(this.base + p); if (!r.ok) throw new Error(`로컬 AI 응답 오류 ${r.status}`); return r.json(); }
+  call(p, o) { return fetch(this.base + p, { ...o, signal: AbortSignal.timeout(this.patience) }); }
+  async get(p) { const r = await this.call(p); if (!r.ok) throw new Error(`로컬 AI 응답 오류 ${r.status}`); return r.json(); }
   async run(prompt, onTick = () => {}) {
-    const r = await fetch(this.base + '/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt }) });
+    const r = await this.call('/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt }) });
     if (!r.ok) throw new Error('로컬 AI가 주문을 거절했습니다: ' + (await r.text()).slice(0, 200));
-    const { prompt_id: id } = await r.json(); const t = Date.now();
-    for (;;) {
+    const { prompt_id: id } = await r.json(); const t = Date.now(); let gone = 0;
+    for (let n = 1; ; n++) {
       await new Promise((s) => setTimeout(s, 500)); const sec = Math.round((Date.now() - t) / 1000); onTick(sec);
       const h = (await this.get('/history/' + id))[id];
       if (h?.status?.status_str === 'error') throw new Error(h.status.messages?.find((m) => m[0] === 'execution_error')?.[1]?.exception_message || '로컬 AI 실행 오류');
       if (h) return h.outputs;
+      // 결과도 없고 대기열에도 없으면, 도중에 다시 켜져서 사라진 작업이다. 막 끝나는 순간과 헷갈리지 않게 두 번 확인한다
+      if (n % 4 === 0) { const q = await this.get('/queue'); gone = [...q.queue_running, ...q.queue_pending].some((x) => x[1] === id) ? 0 : gone + 1; if (gone > 1) throw new Error('로컬 AI가 도중에 다시 켜져 하던 작업이 사라졌습니다. 다시 눌러 주세요.'); }
       if (sec > 600) throw new Error('10분이 지나도 끝나지 않았습니다');
     }
   }
@@ -61,6 +64,6 @@ export class LocalAI {
       10: { class_type: 'PreviewImage', inputs: { images: ['9', 0] } },
     }, onTick);
     const i = o[10].images[0];
-    return (await fetch(`${this.base}/view?${new URLSearchParams({ filename: i.filename, subfolder: i.subfolder, type: i.type })}`)).blob();
+    return (await this.call(`/view?${new URLSearchParams({ filename: i.filename, subfolder: i.subfolder, type: i.type })}`)).blob();
   }
 }
