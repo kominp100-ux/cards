@@ -40,7 +40,7 @@ export async function ig(req, { env, shots, allow }) {
     try {
       const a = await call(`${auth}/oauth/access_token`, { client_id: env.IG_APP_ID, client_secret: secret, grant_type: 'authorization_code', redirect_uri: back, code }), short = a.data?.[0] || a;
       if (!String(short.permissions || SCOPE).includes('content_publish')) return end('no');
-      const long = await get('access_token', { grant_type: 'ig_exchange_token', client_secret: secret, access_token: short.access_token }), me = await get(`${V}/me`, { fields: 'user_id,username', access_token: long.access_token });
+      const long = await get('access_token', { grant_type: 'ig_exchange_token', client_secret: secret, access_token: short.access_token }), got = await get(`${V}/me`, { fields: 'user_id,username', access_token: long.access_token }), me = got.data?.[0] || got; // 문서에 두 모양이 모두 나온다
       const s = { t: long.access_token, id: String(me.user_id), name: me.username, at: Date.now() }; if (!/^\d+$/.test(s.id)) return end('fail'); return end('ok', [cookie(KEEP, await seal(s, secret), long.expires_in || 5e6)]);
     } catch (e) { console.error('인스타그램 연결 실패:', e.message); return end('fail'); }
   }
