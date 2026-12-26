@@ -4,10 +4,7 @@ import { page, sitemap } from './page.mjs';
 import { Collector } from './collector.mjs';
 import { watch } from './watch.mjs';
 import { relay } from './relay.mjs';
-import { ig, shot, shotId } from './ig.mjs';
-import { shotsOf } from './shot.mjs';
 export { Relay } from './relay.mjs';
-export { Shot } from './shot.mjs';
 // 방문자 주소는 저장하지 않는다. 날마다 달라지는 짧은 표식으로 바꿔 횟수만 센다.
 const whoOf = async (req, env) => { const ip = req.headers.get('cf-connecting-ip') || '', h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(new Date().toISOString().slice(0, 10) + ip + env.GENRANK_API_KEY)); return [...new Uint8Array(h).slice(0, 8)].map((x) => x.toString(16).padStart(2, '0')).join(''); };
 const d1 = (db) => ({
@@ -19,8 +16,6 @@ const d1 = (db) => ({
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
-    if (url.pathname.startsWith('/shot/')) return shot(shotId(url.pathname), shotsOf(env.SHOT));
-    if (url.pathname.startsWith('/api/ig/')) return ig(req, { env, shots: shotsOf(env.SHOT), allow: async () => !env.RATE || (await env.RATE.limit({ key: 'ig-' + await whoOf(req, env) })).success });
     if (url.pathname.startsWith('/api/')) {
       const who = await whoOf(req, env);
       return api(req, { key: env.GENRANK_API_KEY, store: d1(env.DB), who, allow: env.RATE && (async () => (await env.RATE.limit({ key: who })).success) });

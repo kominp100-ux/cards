@@ -10,14 +10,13 @@ import { storyOf, sayOf, picsOf, SAY } from './story.js';
 import { startInbox, made } from './inbox.js';
 import { readHtml, newsHtml, questionHtml, sourceHtml, hook, pageTitle } from './read.js';
 import { splitNames, cardNames } from './pick.js';
-import { startInsta, posted } from './insta.js';
 import { attach } from './change.js';
 
 const $ = (id) => document.getElementById(id), KEY = 'cardnews:v1';
 const saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
 const S = { slug: null, mode: 'example', tpl: saved.tpl || 'magazine', accents: saved.accents || {}, account: saved.account || '', work: {}, busy: false };
 // PC의 QR을 찍은 폰이면 remote가 있고, PC에 대신 시킨다
-const pair = paired(), remote = pair.token ? new RemoteAI(pair.token, (s) => pcShow(s)) : null, ai = remote || new LocalAI(); let inbox = null, insta = null;
+const pair = paired(), remote = pair.token ? new RemoteAI(pair.token, (s) => pcShow(s)) : null, ai = remote || new LocalAI(); let inbox = null;
 addEventListener('hashchange', () => { if (/^#pc=/.test(location.hash)) location.reload(); });
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify({ tpl: S.tpl, accents: S.accents, account: S.account })); } catch { /* 저장 못 해도 동작은 한다 */ } };
 
@@ -53,12 +52,12 @@ const work = (slug = S.slug, mode = modeOf(slug)) => (S.work[slug + mode] ??= ((
   if (mode === 'local') {
     const old = found[slug]?.work, w = { ...base, ...(old && { title: old.title, sub: old.sub, image: old.image, edits: old.edits || {} }), img: null };
     w.pics = old?.pics ? old.pics.map((p) => ({ ...p, more: {} })) : old?.blob ? [{ image: old.image, blob: old.blob, moreBlobs: old.more || {}, more: {} }] : []; w.at = Math.min(old?.at ?? 0, w.pics.length - 1);
-    if (w.pics.length) w.ready = openPic(w, w.at).then(() => { if (w === work()) draw(); }).catch(() => {});
-    else if (found[slug] || remote) { w.src = pictureOf(found[slug] || { q: { slug } }); if (w.src) w.ready = Promise.all([loadImg(w.src), fillMore(w.src, w.more)]).then(([i]) => { w.img ??= i; if (w === work()) draw(); }).catch(() => {}); }
+    if (w.pics.length) openPic(w, w.at).then(() => { if (w === work()) draw(); }).catch(() => {});
+    else if (found[slug] || remote) { w.src = pictureOf(found[slug] || { q: { slug } }); if (w.src) Promise.all([loadImg(w.src), fillMore(w.src, w.more)]).then(([i]) => { w.img ??= i; if (w === work()) draw(); }).catch(() => {}); }
     return w;
   }
   const w = { ...base, ...(ex && { title: ex.title, sub: ex.sub, image: ex.image }), img: null };
-  if (ex) w.ready = Promise.all([loadImg(`examples/${slug}.jpg`), fillMore(`${slug}.jpg`, w.more)]).then(([i]) => { w.img = i; if (w === work()) draw(); }).catch(() => {});
+  if (ex) Promise.all([loadImg(`examples/${slug}.jpg`), fillMore(`${slug}.jpg`, w.more)]).then(([i]) => { w.img = i; if (w === work()) draw(); }).catch(() => {});
   return w;
 })());
 const story = () => { const s = storyOf(facts[S.slug]), ed = work().edits; for (const k in s) Object.assign(s[k], ed[k]); return s; };
@@ -160,7 +159,7 @@ function pcShow(s) {
   if (S.busy && !over) return on || say('PC와 끊겨 다시 잇는 중입니다. 이어지면 계속합니다.');
   say(on ? 'PC와 연결됐습니다. 마음에 드는 소재를 고르고 누르세요.' : over ? 'PC와 연결이 끊겼습니다. 다시 쓰려면 PC 화면의 QR을 찍어 주세요.' : s === 'pcoff' ? 'PC를 기다리는 중입니다. PC에서 이 사이트를 열어 두세요.' : s === 'full' ? '폰은 3대까지 연결할 수 있습니다. 다른 폰에서 연결을 끊어 주세요.' : 'PC와 다시 연결하는 중입니다.', over || s === 'full');
 }
-$('pcMake').onclick = () => { if (modeOf(S.slug) !== 'local') { document.querySelector('[name=mode][value=local]').checked = true; S.mode = 'local'; sync(); } makeAll(); };
+$('pcMake').onclick = () => { if (modeOf(S.slug) !== 'local') { document.querySelector('[name=mode][value=local]').checked = true; S.mode = 'local'; sync(); } $('both').click(); };
 $('pcOff').onclick = () => { remote.stop(); location.reload(); };
 // 준비된 그림을 그릴 때 쓴 장면 설명이 있으면 그것을 쓰고, 없는 소재만 로컬 AI가 정한다
 let scenes;
@@ -193,18 +192,14 @@ async function makeImage(w) {
   p.img ??= w.img; w.pics.push(p); if (w.pics.length > KEEP) w.pics.splice(w.pics[0].src ? 1 : 0, 1); w.at = w.pics.length - 1;
 }
 const job = (fn) => async () => {
-  if (S.busy) return false; const slug = S.slug, w = work(slug, 'local'); let ok = false; lock(true);
-  try { const note = await fn(slug, w) || ''; await inbox.save(slug, w); say(`${note}${facts[slug].topic} 카드가 완성됐습니다.`); ok = true; } // 저장까지 끝난 뒤에 알린다
+  if (S.busy) return; const slug = S.slug, w = work(slug, 'local'); lock(true);
+  try { const note = await fn(slug, w) || ''; await inbox.save(slug, w); say(`${note}${facts[slug].topic} 카드가 완성됐습니다.`); } // 저장까지 끝난 뒤에 알린다
   catch (e) {
     const lost = !remote && e instanceof TypeError, stuck = !remote && e.name === 'TimeoutError'; if (lost || stuck) { $('offline').hidden = false; $('online').hidden = true; }
     say(lost ? '로컬 AI와 연결이 끊겼습니다. 켜져 있는지 확인하고 다시 연결해 주세요.' : stuck ? '로컬 AI가 1분 동안 응답하지 않습니다. 로컬 AI 창을 닫고 다시 켠 뒤 연결해 주세요.' : e.message, true);
   } finally { lock(false); }
-  return ok;
 };
-const both = job(async (s, w) => { const note = await makeCopy(s, w); await makeImage(w); return note; });
-// 제작이 끝나면, 인스타그램을 연결해 둔 사람은 자동으로 게시까지 이어진다
-const finish = async (id) => { if (S.slug === id) { await work().ready; insta?.auto(); } }, makeAll = async () => { const id = S.slug; if (await both()) finish(id); };
-$('both').onclick = both;
+$('both').onclick = job(async (s, w) => { const note = await makeCopy(s, w); await makeImage(w); return note; });
 $('copyOnly').onclick = job(makeCopy); $('imgOnly').onclick = job(async (s, w) => { await scene(facts[s], w); return makeImage(w); });
 
 // --- 저장, 복사 ---
@@ -227,14 +222,6 @@ await Promise.all([500, 600, 700, 800, 900].map((w) => document.fonts.load(`${w}
 const later = want.slug && want.slug !== S.slug; // 준비된 예시가 아닌 소재는 답변을 받은 뒤에 그린다
 if (!later) { sync(); if (want.slug === '') wait('없는 소재 주소입니다. 대신 준비된 예시를 보여 드립니다.'); } else wait(`"${want.topic}" 카드를 만드는 중입니다.`);
 
-// --- 인스타그램 게시 ---
-const postKey = (id) => `${facts[id].slug}@${facts[id].week}`;
-startInsta({
-  key: () => postKey(S.slug), busy: () => S.busy, ai: () => !!work().img, posted: () => inbox?.show(),
-  caption: () => caption(facts[S.slug], work().title, weekLabel(facts[S.slug].week), !!work().img),
-  async cards() { await work().ready; drawNow(); return Promise.all([...document.querySelectorAll('#cards canvas')].map((c) => new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('카드를 그림으로 만들지 못했습니다.'))), 'image/jpeg', .92)))); },
-}).then((x) => { insta = x; }).catch(() => {});
-
 // --- 찾아 둔 소재 ---
 if (!$('news').children.length) $('news').innerHTML = newsHtml(changes);
 inbox = await startInbox({
@@ -242,19 +229,18 @@ inbox = await startInbox({
   drop(id) { if (S.slug === id) { S.slug = questions[0].slug; sync(); } delete found[id]; },
   title: (id) => baseCopy(facts[id]).title,
   pageTitle: () => (opened && location.pathname !== '/' ? pageTitle(facts[S.slug].topic, hook(facts[S.slug])) : '카드뉴스 생성기'),
-  busy: () => S.busy, wait: (m) => wait(m), top, marked: markNews, posted: (id) => posted(postKey(id)),
+  busy: () => S.busy, wait: (m) => wait(m), top, marked: markNews,
   // 로컬 AI가 연결돼 있지 않으면 그림까지 있는 준비된 예시를 먼저 보여준다
-  ready(slug, look) {
+  ready(slug) {
     if (ai.base || !questions.some((x) => x.slug === slug)) return false;
-    S.slug = slug; S.mode = 'example'; document.querySelector('[name=mode][value=example]').checked = true; sync(); top(); if (!look && !remote) finish(slug); return true;
+    S.slug = slug; S.mode = 'example'; document.querySelector('[name=mode][value=example]').checked = true; sync(); top(); return true;
   },
   // 제작: 고른 소재를 지금 템플릿에 끼워 넣고, 로컬 AI가 연결돼 있으면 문구와 그림까지 만든다
-  make(id, look) { // look: 보여 주기만 한다. 로컬 AI도 게시도 스스로 하지 않는다
+  make(id, look) { // look: 보여 주기만 한다. 로컬 AI를 스스로 돌리지 않는다
     if (S.busy) return say('지금 만드는 카드가 끝나면 다시 눌러 주세요.', true);
     S.slug = id; sync(); top();
     if (made(found[id].work)) return say('전에 만든 카드입니다. 다시 만들 수도 있습니다.');
-    if (ai.base && !look) return void makeAll();
-    if (!look && !remote) finish(id);
+    if (ai.base && !look) return $('both').click();
     if (remote) return say(remote.pc ? '준비된 그림을 넣었습니다. 아래 버튼을 누르면 PC의 AI로 새로 만듭니다.' : '준비된 그림을 넣었습니다. PC와 이어지면 새로 만들 수 있습니다.');
     say(ai.base ? '준비된 그림을 넣었습니다. "문구와 그림 만들기"를 누르면 내 PC의 AI로 새로 만듭니다.' : '템플릿에 내용과 준비된 그림을 넣었습니다. 이대로 저장해도 되고, 로컬 AI를 연결하면 문구와 그림을 새로 만들어 줍니다.');
   },

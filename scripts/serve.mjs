@@ -2,7 +2,6 @@
 import { createServer } from 'node:http'; import { readFile, writeFile, mkdir } from 'node:fs/promises'; import { extname, normalize, join } from 'node:path'; import { fileURLToPath } from 'node:url';
 import { api, BAT, batFor } from '../server/api.mjs';
 import { page, sitemap } from '../server/page.mjs';
-import { ig, shot, shotId } from '../server/ig.mjs';
 const at = (p) => fileURLToPath(new URL('../' + p, import.meta.url)), root = at('public/'), dir = at('.local/server/'), PORT = +process.env.PORT || 8787;
 const T = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.woff2': 'font/woff2', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.bat': 'application/octet-stream' };
 await mkdir(dir, { recursive: true });
@@ -13,15 +12,13 @@ const store = {
   add: (k, n) => (line = line.then(async () => { const t = ((await store.get(k)) || 0) + n; await store.put(k, t); return t; })),
 };
 const key = await readFile(at('.env'), 'utf8').then((s) => s.match(/^GENRANK_API_KEY=(.+)$/m)?.[1].trim()).catch(() => null);
-const bag = new Map(), shots = { put: async (id, b) => void bag.set(id, b), get: async (id) => bag.get(id) || null, drop: async (id) => void bag.delete(id) };
 async function handle(q, r) {
   const path = decodeURIComponent(new URL(q.url, 'http://x').pathname);
   if (path.startsWith('/api/')) {
-    let size = 0; const parts = []; for await (const c of q) { size += c.length; if (size > 2e6) return r.writeHead(413).end(); parts.push(c); }
-    const ask = new Request(`http://${q.headers.host}${q.url}`, { method: q.method, headers: q.headers, body: ['GET', 'HEAD'].includes(q.method) ? undefined : Buffer.concat(parts) }), a = path.startsWith('/api/ig/') ? await ig(ask, { env: process.env, shots }) : await api(ask, { key, store }), set = a.headers.getSetCookie();
-    return r.writeHead(a.status, { ...Object.fromEntries(a.headers), ...(set.length && { 'Set-Cookie': set }) }).end(Buffer.from(await a.arrayBuffer()));
+    let size = 0; const parts = []; for await (const c of q) { size += c.length; if (size > 3e5) return r.writeHead(413).end(); parts.push(c); }
+    const ask = new Request(`http://${q.headers.host}${q.url}`, { method: q.method, headers: q.headers, body: ['GET', 'HEAD'].includes(q.method) ? undefined : Buffer.concat(parts) }), a = await api(ask, { key, store });
+    return r.writeHead(a.status, Object.fromEntries(a.headers)).end(Buffer.from(await a.arrayBuffer()));
   }
-  if (path.startsWith('/shot/')) { const a = await shot(shotId(path), shots); return r.writeHead(a.status, Object.fromEntries(a.headers)).end(Buffer.from(await a.arrayBuffer())); }
   if (path === '/' || path.startsWith('/q/') || path === '/sitemap.xml') {
     const url = new URL(`http://${q.headers.host}${path}`), html = await readFile(join(root, 'index.html'), 'utf8');
     const a = path === '/sitemap.xml' ? await sitemap(url.origin, store) : await page(url, store, html, key).catch((e) => { console.error('페이지 만들기 실패:', e.message); return new Response(html, { headers: { 'Content-Type': T['.html'] } }); });

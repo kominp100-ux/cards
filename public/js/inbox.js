@@ -39,7 +39,7 @@ export async function startInbox(app) {
   function show() {
     $('foldMade').hidden = !items.length; $('madeN').textContent = `${items.length}개`;
     $('inbox').replaceChildren(...items.map((x) => {
-      const see = node('button', { type: 'button', textContent: '다시 보기' }), del = node('button', { type: 'button', textContent: '지우기' }), li = node('li', {}, node('strong', { textContent: x.work?.title || app.title(x.id) }), node('span', { textContent: `${x.q.topic}, ${clock(x.at)}${app.posted(x.id) ? ', 인스타그램에 게시함' : ''}` }), node('div', { className: 'pick' }, see, del));
+      const see = node('button', { type: 'button', textContent: '다시 보기' }), del = node('button', { type: 'button', textContent: '지우기' }), li = node('li', {}, node('strong', { textContent: x.work?.title || app.title(x.id) }), node('span', { textContent: `${x.q.topic}, ${clock(x.at)}` }), node('div', { className: 'pick' }, see, del));
       if (x.id === current) li.setAttribute('aria-current', 'true');
       see.ariaLabel = `${x.q.topic} 다시 보기`; del.ariaLabel = `${x.q.topic} 지우기`;
       see.onclick = () => app.make(x.id, true);
@@ -79,11 +79,11 @@ export async function startInbox(app) {
   // 이름이 나뉜 브랜드가 카드에 나오면 서버에서 정확한 횟수를 받는다
   async function exact(q, f, tell) { const names = Object.keys(splitNames(q, cardNames(f))); if (names.length) q.merged = (await ask('/api/recount', { slug: q.slug, names }, '언급 횟수를 세지 못했습니다. 잠시 뒤 다시 해 주세요.', tell)).merged; }
 
-  // 제작: 답변을 받아 지금 템플릿에 채운다. look이면 보여 주기만 하고 AI 제작이나 게시는 하지 않는다
+  // 제작: 답변을 받아 지금 템플릿에 채운다. look이면 보여 주기만 하고 AI 제작은 하지 않는다
   async function make(h, look) {
     if (busy || app.busy()) { note('지금 만드는 카드가 끝나면 다시 눌러 주세요.', true); return false; }
     const gone = () => { fresh.delete(h.slug); write({ queue: read().queue.filter((s) => s !== h.slug) }); topics(); badge(); };
-    if (app.ready(h.slug, look)) { if (!look) fresh.delete(h.slug); badge(); topics(); note(''); return true; }
+    if (app.ready(h.slug)) { if (!look) fresh.delete(h.slug); badge(); topics(); note(''); return true; }
     busy = true; app.wait(`"${h.topic}" 카드를 만드는 중입니다.`);
     try {
       const old = items.find((x) => x.q.slug === h.slug && (!week || x.q.week === week)); if (old) { if (!look) gone(); app.wait(''); note(''); app.make(old.id, look); return true; }
@@ -127,7 +127,7 @@ export async function startInbox(app) {
   settings(); show(); topics(); badge(); check(); arm(); setInterval(check, 20000); document.addEventListener('visibilitychange', () => document.hidden || check());
 
   return {
-    badge, show,
+    badge,
     // 소재 주소로 들어왔을 때: 전에 받아 둔 것이 있으면 그대로, 없으면 답변을 받아 카드로 만든다
     open: (h) => make(h, true),
     mark(id) { current = id; [...$('inbox').children].forEach((li, i) => (items[i]?.id === id ? li.setAttribute('aria-current', 'true') : li.removeAttribute('aria-current'))); },
