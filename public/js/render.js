@@ -6,7 +6,7 @@ const font = (c, size, weight) => { c.font = `${weight} ${size}px ${F}`; };
 
 function wrap(c, text, w) {
   const out = [];
-  for (const para of text.split('\n')) {
+  for (const para of text.replace(/이번 주/g, '이번\u00a0주').split('\n')) { // "이번 / 주"로 끊기지 않게 한다
     let line = '';
     for (const word of para.split(/[ \t]+/)) {
       const next = line ? line + ' ' + word : word;

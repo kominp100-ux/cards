@@ -98,3 +98,5 @@ header .who{font-weight:800;font-size:17px;margin-bottom:2px}
 #pcBar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:6px 28px;padding:14px 16px;background:#fff;border-radius:6px}#pcBar p{flex:1 0 100%;font-weight:700}#pcBar p.bad{color:#a5142a}#pcMake{flex:1}
 #phoneHow{margin-top:12px}#share{margin-top:12px}#shareOn,#shareOff{width:100%}#shareBox{display:grid;gap:12px;justify-items:center}#qr{width:min(100%,240px);height:auto;border-radius:6px}#shareState{font-weight:700}
 @media(min-width:960px){#pcBar{margin-inline:48px}}
+/* 아래로 내리면 근거가 붙어 있는 카드 위로 올라와 덮는다. 없으면 카드가 표를 가린다 */
+@media(min-width:960px){#read,#more{position:relative;z-index:1;background:#fff}}
