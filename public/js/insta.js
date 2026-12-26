@@ -9,7 +9,7 @@ export async function startInsta(app) {
   const me = await fetch('/api/ig/me').then((r) => (r.ok ? r.json() : {})).catch(() => ({})); if (!me.on) return { auto() {} }; // 서버에 앱이 등록돼 있을 때만 보인다
   function show() { for (const [id, on] of [['ig', true], ['igOn', !user], ['igPost', user], ['igAutoBox', user], ['igOff', user], ['igStop', running]]) $(id).hidden = !on; $('igPost').disabled = $('igOff').disabled = running; if (user) $('igPost').textContent = `@${user}에 게시`; }
   user = me.user; $('igAuto').checked = load(AUTO, true); show();
-  if (hash) note({ ok: user ? `@${user} 계정을 연결했습니다.` : '연결하지 못했습니다. 다시 해 주세요.', no: '연결을 취소했습니다. 게시하려면 게시 권한을 허용해야 합니다.' }[hash] || '연결하지 못했습니다. 인스타그램 계정이 프로페셔널 계정인지 확인하고 다시 해 주세요.', hash !== 'ok' || !user);
+  if (hash) note({ ok: user ? `@${user} 계정을 연결했습니다.` : '연결하지 못했습니다. 다시 해 주세요.', no: '연결을 취소했습니다. 게시하려면 게시 권한을 허용해야 합니다.', none: '연결된 인스타그램 계정이 없습니다. 프로페셔널 계정인지, 고른 비즈니스 포트폴리오에 들어 있는지 확인해 주세요.', many: '계정을 하나만 골라 다시 연결해 주세요.' }[hash] || '연결하지 못했습니다. 잠시 뒤 다시 해 주세요.', hash !== 'ok' || !user);
   $('igOn').onclick = () => { $('igOn').href = '/api/ig/login?back=' + encodeURIComponent(/^\/q\/[\w-]+$/.test(location.pathname) ? location.pathname : '/'); };
   $('igAuto').onchange = () => store(AUTO, $('igAuto').checked); $('igStop').onclick = () => { stop = true; };
 

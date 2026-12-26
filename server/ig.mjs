@@ -1,7 +1,7 @@
-// 인스타그램에 바로 게시하기. 인스타그램 로그인 방식의 공식 API(콘텐츠 게시)를 쓴다.
+// 인스타그램에 바로 게시하기. Meta의 통합 로그인(인스타그램이나 페이스북으로 로그인)과 콘텐츠 게시 API를 쓴다.
 // 토큰은 서버에 저장하지 않는다. 앱 비밀값으로 잠가 방문자의 쿠키(HttpOnly)에만 둔다. 카드 그림은 게시하는 동안만 /shot/ 주소에 두고 지운다.
-// env: IG_APP_ID, IG_APP_SECRET. shots: put(id, 바이트), get(id), drop(id)
-const V = 'v27.0', SCOPE = 'instagram_business_basic,instagram_business_content_publish', DAY = 864e5, MAX = 19e5, KEEP = '__Host-ig', STATE = '__Host-igs';
+// env: IG_APP_ID(Meta 앱 ID), IG_APP_SECRET(Meta 앱 시크릿), IG_CONFIG_ID(로그인 구성 ID). shots: put(id, 바이트), get(id), drop(id)
+const V = 'v27.0', DAY = 864e5, LONG = 180 * 86400, HOME = /^\/(q\/[\w-]{1,120})?$/, MAX = 19e5, KEEP = '__Host-ig', STATE = '__Host-igs';
 const send = (v, status = 200, cookies = []) => { const h = new Headers({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); for (const c of cookies) h.append('Set-Cookie', c); return new Response(JSON.stringify(v), { status, headers: h }); };
 const go = (to, cookies) => { const h = new Headers({ Location: to, 'Cache-Control': 'no-store' }); for (const c of cookies) h.append('Set-Cookie', c); return new Response(null, { status: 302, headers: h }); };
 const cookie = (n, v, age) => `${n}=${v}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${Math.round(age)}`, clear = (n) => cookie(n, '', 0), pick = (req, n) => (req.headers.get('cookie') || '').split(/;\s*/).find((c) => c.startsWith(n + '='))?.slice(n.length + 1);
@@ -16,14 +16,14 @@ export async function shot(id, shots) { const b = id && await shots.get(id); ret
 
 class Fail extends Error { constructor(m, status = 502, out) { super(m); this.status = status; this.out = out; } }
 export async function ig(req, { env, shots, allow }) {
-  const url = new URL(req.url), path = url.pathname.slice('/api/ig/'.length), secret = env.IG_APP_SECRET, on = !!(env.IG_APP_ID && secret);
+  const url = new URL(req.url), path = url.pathname.slice('/api/ig/'.length), secret = env.IG_APP_SECRET, on = !!(env.IG_APP_ID && secret && env.IG_CONFIG_ID);
   if (!on) return path === 'me' ? send({ on: false }) : send({ error: '인스타그램 연결이 아직 준비되지 않았습니다' }, 503);
-  // 아래 두 주소는 시험할 때만 가짜 서버로 바꾼다
-  const graph = env.IG_GRAPH || 'https://graph.instagram.com', auth = env.IG_AUTH || 'https://api.instagram.com', back = url.origin + '/api/ig/callback';
+  // 시험할 때만 가짜 서버로 바꾼다
+  const graph = env.IG_GRAPH || 'https://graph.facebook.com', back = url.origin + '/api/ig/callback';
   const call = async (u, form) => {
     let r, d; try { r = await fetch(u, { ...(form && { method: 'POST', body: new URLSearchParams(form) }), signal: AbortSignal.timeout(25000) }); d = await r.json(); } catch { throw new Fail('인스타그램에서 답이 오지 않습니다. 잠시 뒤 다시 해 주세요.'); }
     if (r.ok && !d.error) return d; const e = d.error || {}; console.error('인스타그램 실패:', path, r.status, e.code, e.error_subcode); // 토큰이 든 주소는 남기지 않는다
-    if (e.code === 190) throw new Fail('인스타그램 연결이 끝났습니다. 다시 연결해 주세요.', 401, true);
+    if (e.code === 190 || e.code === 102) throw new Fail('인스타그램 연결이 끝났습니다. 다시 연결해 주세요.', 401, true);
     if (e.error_subcode === 2207042 || e.code === 9) throw new Fail('인스타그램이 하루에 받아 주는 게시 수를 다 썼습니다. 내일 다시 해 주세요.', 429);
     if (e.code === 10 || e.code === 200) throw new Fail('게시 권한이 없습니다. 연결을 끊고 다시 연결하면서 게시 권한을 허용해 주세요.', 403);
     throw new Fail('인스타그램이 받지 않았습니다' + (e.error_user_msg ? `: ${String(e.error_user_msg).slice(0, 200)}` : '. 잠시 뒤 다시 해 주세요.'));
@@ -31,24 +31,25 @@ export async function ig(req, { env, shots, allow }) {
   const get = (p, q) => call(`${graph}/${p}?${new URLSearchParams(q)}`);
 
   if (path === 'login' && req.method === 'GET') {
-    const state = hex(16), from = /^\/(q\/[\w-]{1,120})?$/.test(url.searchParams.get('back') || '') ? url.searchParams.get('back') : '/';
-    return go(`${env.IG_LOGIN || 'https://www.instagram.com'}/oauth/authorize?${new URLSearchParams({ client_id: env.IG_APP_ID, redirect_uri: back, response_type: 'code', scope: SCOPE, state })}`, [cookie(STATE, `${state}.${b64(new TextEncoder().encode(from))}`, 900)]);
+    const state = hex(16), q = url.searchParams.get('back') || '', from = HOME.test(q) ? q : '/';
+    return go(`${env.IG_LOGIN || 'https://www.facebook.com'}/dialog/oauth?${new URLSearchParams({ client_id: env.IG_APP_ID, config_id: env.IG_CONFIG_ID, redirect_uri: back, response_type: 'code', state, prompt: 'login' })}`, [cookie(STATE, `${state}.${b64(new TextEncoder().encode(from))}`, 1800)]);
   }
   if (path === 'callback' && req.method === 'GET') {
-    const [state, from] = (pick(req, STATE) || '').split('.'), code = url.searchParams.get('code'), home = from ? new TextDecoder().decode(un64(from)) : '/', end = (how, more = []) => go(`${url.origin}${/^\/(q\/[\w-]{1,120})?$/.test(home) ? home : '/'}#ig=${how}`, [clear(STATE), ...more]);
+    const [state, from] = (pick(req, STATE) || '').split('.'), code = url.searchParams.get('code'); let home = '/'; try { const h = new TextDecoder().decode(un64(from)); if (HOME.test(h)) home = h; } catch { /* 첫 화면으로 */ }
+    const end = (how, more = []) => go(`${url.origin}${home}#ig=${how}`, [clear(STATE), ...more]);
     if (!state || state !== url.searchParams.get('state')) return end('fail'); if (!code) return end('no');
     try {
-      const a = await call(`${auth}/oauth/access_token`, { client_id: env.IG_APP_ID, client_secret: secret, grant_type: 'authorization_code', redirect_uri: back, code }), short = a.data?.[0] || a;
-      if (!String(short.permissions || SCOPE).includes('content_publish')) return end('no');
-      const long = await get('access_token', { grant_type: 'ig_exchange_token', client_secret: secret, access_token: short.access_token }), got = await get(`${V}/me`, { fields: 'user_id,username', access_token: long.access_token }), me = got.data?.[0] || got; // 문서에 두 모양이 모두 나온다
-      const s = { t: long.access_token, id: String(me.user_id), name: me.username, at: Date.now() }; if (!/^\d+$/.test(s.id)) return end('fail'); return end('ok', [cookie(KEEP, await seal(s, secret), long.expires_in || 5e6)]);
+      const swap = { client_id: env.IG_APP_ID, client_secret: secret, code }, a = await get(`${V}/oauth/access_token`, swap).catch(() => get(`${V}/oauth/access_token`, { ...swap, redirect_uri: back })); // 통합 로그인 문서에는 redirect_uri가 없지만, 요구하는 경우도 있어 한 번 더 해 본다
+      const l = (await get(`${V}/me/assigned_instagram_accounts`, { fields: 'id,username', access_token: a.access_token })).data || []; if (!l.length) return end('none'); if (l.length > 1) return end('many'); // 엉뚱한 계정에 올리지 않게 하나만 받는다
+      if (!/^\d+$/.test(l[0].id)) return end('fail'); const life = +a.expires_in || 0, s = { t: a.access_token, id: l[0].id, name: l[0].username, at: Date.now(), x: life ? Date.now() + life * 1000 : 0 }, sealed = await seal(s, secret);
+      return sealed.length > 3900 ? end('fail') : end('ok', [cookie(KEEP, sealed, life || LONG)]);
     } catch (e) { console.error('인스타그램 연결 실패:', e.message); return end('fail'); }
   }
 
   let me = await unseal(pick(req, KEEP) || '', secret);
   if (path === 'me' && req.method === 'GET') {
-    // 60일 동안 쓸 수 있는 토큰이라, 일주일이 지나면 새로 받아 둔다
-    if (me && Date.now() - me.at > 7 * DAY) try { const r = await get('refresh_access_token', { grant_type: 'ig_refresh_token', access_token: me.t }); me = { ...me, t: r.access_token, at: Date.now() }; return send({ on: true, user: me.name }, 200, [cookie(KEEP, await seal(me, secret), r.expires_in || 5e6)]); } catch (e) { if (e.out) return send({ on: true, user: null }, 200, [clear(KEEP)]); }
+    // 기한이 없는 토큰이면 쿠키 기한만 늘려 둔다. 기한이 있으면 끝날 때 다시 연결한다
+    if (me && !me.x && Date.now() - me.at > 7 * DAY) { me = { ...me, at: Date.now() }; return send({ on: true, user: me.name }, 200, [cookie(KEEP, await seal(me, secret), LONG)]); }
     return send({ on: true, user: me?.name || null });
   }
   if (!['shot', 'post', 'status', 'publish', 'logout'].includes(path)) return send({ error: '없는 주소입니다' }, 404);

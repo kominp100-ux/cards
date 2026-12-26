@@ -39,15 +39,15 @@ AI를 쓰지 않고 `public/js/change.js`가 계산합니다.
 
 ## 인스타그램에 바로 게시
 
-[인스타그램 공식 API](https://developers.facebook.com/docs/instagram-platform/content-publishing)로 게시합니다. 서버에 앱 정보(`IG_APP_ID`, `IG_APP_SECRET`)를 넣어야 화면에 나타납니다. Meta의 앱 심사를 받기 전에는 앱에 등록한 프로페셔널 계정에서만 쓸 수 있습니다.
+[인스타그램 공식 API](https://developers.facebook.com/docs/instagram-platform/content-publishing)로 게시합니다. 서버에 앱 정보(`IG_APP_ID`, `IG_APP_SECRET`, `IG_CONFIG_ID`)를 넣어야 화면에 나타납니다. Meta의 앱 심사를 받기 전에는 앱에 등록한 프로페셔널 계정에서만 쓸 수 있습니다.
 
-1. "인스타그램 연결하고 바로 게시하기"를 눌러 로그인합니다. 비밀번호는 인스타그램에만 입력합니다.
+1. "인스타그램 연결하고 바로 게시하기"를 눌러 인스타그램이나 페이스북으로 로그인하고 계정을 고릅니다. 비밀번호는 Meta 화면에만 입력합니다.
 2. "제작"을 누르면 카드가 완성된 뒤 10초를 세고 게시합니다. 그 사이에 멈출 수 있고, 자동 게시를 끌 수도 있습니다.
 
 - 로그인 토큰은 서버에 저장하지 않습니다. 잠가서 방문자의 쿠키(HttpOnly)에만 둡니다.
 - 카드 그림은 인스타그램이 가져갈 동안만 임시 주소에 두고, 게시가 끝나면 지웁니다. 늦어도 한 시간 뒤에는 지워집니다.
 - AI로 만든 그림이 있으면 게시물에 AI 표시를 넣습니다. 같은 소재는 자동으로 두 번 올리지 않습니다.
-- 앱의 OAuth 리디렉션 주소는 `https://사이트 주소/api/ig/callback`입니다.
+- Meta의 통합 로그인(Unified Login)을 씁니다. 앱의 리디렉션 주소는 `https://사이트 주소/api/ig/callback`입니다.
 
 ## 폰에서 내 PC의 AI 쓰기
 
