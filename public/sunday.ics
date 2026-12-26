@@ -1,0 +1,19 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//cards.holahalo.workers.dev//KO
+BEGIN:VEVENT
+UID:sunday@cards.holahalo.workers.dev
+DTSTAMP:20261226T000000Z
+DTSTART;TZID=Asia/Seoul:20261227T210000
+DURATION:PT30M
+RRULE:FREQ=WEEKLY;BYDAY=SU
+SUMMARY:이번 주 카드뉴스 만들기
+DESCRIPTION:이번 주 AI의 답이 어떻게 바뀌었는지 보고 카드 5장을 만듭니다.
+URL:https://cards.holahalo.workers.dev/
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:이번 주 카드뉴스 만들기
+TRIGGER:PT0M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

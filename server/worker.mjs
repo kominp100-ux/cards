@@ -1,6 +1,8 @@
 // Cloudflare에서 도는 서버. 화면 파일은 ASSETS가, 데이터 저장은 D1이 맡는다.
 import { api, BAT, batFor } from './api.mjs';
 import { page, sitemap } from './page.mjs';
+import { Collector } from './collector.mjs';
+import { watch } from './watch.mjs';
 const d1 = (db) => ({
   get: (k) => db.prepare('SELECT v FROM kv WHERE k = ?').bind(k).first('v').then((v) => (v ? JSON.parse(v) : null)),
   put: (k, v, w = '') => db.prepare('INSERT INTO kv (k, v, w) VALUES (?1, ?2, ?3) ON CONFLICT (k) DO UPDATE SET v = ?2, w = ?3').bind(k, JSON.stringify(v), w).run(),
@@ -26,6 +28,10 @@ export default {
     if (url.pathname !== BAT || r.status !== 200 || req.method !== 'GET') return r;
     return new Response(batFor(await r.arrayBuffer(), url.origin), { headers: { 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment; filename="start-local-ai.bat"', 'Cache-Control': 'no-store' } });
   },
-  // 하루 한 번, 지난 횟수 기록을 지운다
-  async scheduled(e, env) { await env.DB.prepare("DELETE FROM counts WHERE k LIKE 'who-%' AND k < ?").bind('who-' + new Date(Date.now() - 864e5).toISOString().slice(0, 10)).run(); },
+  async scheduled(e, env) {
+    // 10분마다: 새 주 답이 나왔으면 지난 3주와 견줘 바뀐 답을 찾는다
+    if (e.cron !== '0 18 * * *') { const store = d1(env.DB), key = env.GENRANK_API_KEY, week = await new Collector({ key, store, who: 'cron' }).week(); return void console.log('바뀐 답 찾기', week, await watch({ key, store, week })); }
+    // 하루 한 번: 지난 횟수 기록을 지운다
+    await env.DB.prepare("DELETE FROM counts WHERE k LIKE 'who-%' AND k < ?").bind('who-' + new Date(Date.now() - 864e5).toISOString().slice(0, 10)).run();
+  },
 };

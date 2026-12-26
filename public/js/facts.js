@@ -1,5 +1,5 @@
 // GenRank 답변에서 "사실"만 계산한다. 여기에는 AI가 쓰이지 않는다.
-const LABEL = {
+export const LABEL = {
   'openai/gpt-6-luna': 'GPT', 'anthropic/claude-haiku-5.5': 'Claude', 'google/gemini-3.5-flash-lite': 'Gemini',
   'serpapi/google-ai-overview': '구글 AI 개요', 'serpapi/naver-ai-mode': '네이버 AI 탭', 'serpapi/naver-ai-overview': '네이버 AI 브리핑',
 };

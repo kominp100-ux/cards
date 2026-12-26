@@ -1,4 +1,5 @@
 // 장마다 들어갈 이름표, 제목, 요점을 사실에서 계산한다. AI를 쓰지 않으므로 숫자와 이름이 틀리지 않는다.
+import { changeStory } from './change.js';
 export const SAY = { cover: '표지', first: 'AI별 첫 답', top: '자주 나온 이름', quote: '실제 답변', sources: '참고한 곳', close: '마무리 질문' };
 const list = (a, n = 3) => (a.length > n ? `${a.slice(0, n).join(', ')} 외 ${a.length - n}개` : a.join(', '));
 
@@ -9,8 +10,8 @@ export function storyOf(f) {
   const kind = f.kind === 'all' ? '모두 같은 답' : f.others.length === 1 ? '한 곳만 다른 답' : f.kind === 'most' ? `${f.leaderVotes}곳이 같은 답` : '답이 갈렸다';
   const [a, b, c, ...rest] = f.top, line = (t) => `${t.name}, 답변 ${f.total}개 중 ${t.n}번`;
   return {
-    cover: { tag: kind, head: f.topic, points: [`최근 4주 답변 ${f.total}개를 모았다`, `가장 자주 나온 이름은 ${list(f.most)}`, `첫 답에 나온 이름은 모두 ${f.distinct}개`] },
-    first: {
+    cover: { tag: f.change ? '이번 주 바뀐 답' : kind, head: f.topic, points: [`최근 4주 답변 ${f.total}개를 모았다`, `가장 자주 나온 이름은 ${list(f.most)}`, `첫 답에 나온 이름은 모두 ${f.distinct}개`] },
+    first: f.change ? changeStory(f.change) : {
       tag: 'AI별 첫 답', head: f.kind === 'all' ? `${f.M}곳 모두 같은 첫 답` : f.kind === 'most' ? `${f.M}곳 중 ${f.leaderVotes}곳이 같은 답` : `첫 답에 나온 이름만 ${f.distinct}개`,
       points: [`AI ${f.M}곳에 똑같이 물은 질문은 "${f.question}"`, ...(f.kind === 'split' ? ranked.slice(0, 3).map((n) => `${n} 먼저 꼽은 AI는 ${votes[n]}곳`) : [`${f.leader} 먼저 꼽은 AI는 ${f.leaderVotes}곳`, ...f.others.slice(0, 2).map((x) => `${x.ai}의 첫 답은 ${list(x.brands, 2)}`), ...(f.kind === 'all' ? [`최근 4주로 넓혀도 ${line(f.top.find((t) => t.name === f.leader) || a)}`] : [])])],
     },

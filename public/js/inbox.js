@@ -95,7 +95,7 @@ const from = s.fields.map((f) => names[f]).filter(Boolean).join(' / '), run = s.
     const my = turn; // 받는 사이 새로 검색하면 이 소재는 버린다
     if (app.busy()) return say('지금 만드는 카드가 끝나면 다시 눌러 주세요.', true);
     const more = () => ($('findList').children.length > 1 ? ' 아래에서 다른 소재로 바꿀 수 있습니다.' : ''), on = () => $('findList').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b));
-    if (app.ready(h.slug)) { on(); return say(`준비된 예시로 "${h.topic}" 카드를 보여 드립니다.${more()}`); }
+    if (app.ready(h.slug)) { on(); say(`준비된 예시로 "${h.topic}" 카드를 보여 드립니다.${more()}`); return true; }
     const list = [...$('findList').querySelectorAll('button')]; list.forEach((x) => (x.disabled = true)); say(`"${h.topic}" 답변을 가져오는 중입니다.`);
     try {
       const [q] = await stories([h.slug], '가져오지 못했습니다. 잠시 뒤 다시 해 주세요.', say), can = q && usable(q); if (can) await exact(q, can.f, say);

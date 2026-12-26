@@ -12,16 +12,10 @@
 <header>
   <h1>카드뉴스 생성기</h1>
   <p class="who">일요일 밤, 이번 주에 올릴 카드뉴스를 아직 못 정했다면</p>
-  <p>여러 AI의 답이 갈린 이야기를 골라 내 템플릿으로 카드 5장을 만듭니다. 인스타 계정을 운영하는 분을 위한 곳입니다.</p>
+  <p>이번 주에 바뀐 AI의 답을 찾아 내 템플릿으로 카드 5장을 만듭니다. 인스타 계정을 운영하는 분을 위한 곳입니다.</p>
 </header>
 
-<section id="pick" aria-label="소재 고르기">
-  <form id="find" role="search" class="row"><label for="findText" class="grow">어떤 소재로 만들까요? <input type="search" id="findText" maxlength="40" placeholder="예: 러닝화, 제습기, 텐트" autocomplete="off" enterkeyhint="go"></label><button id="findGo" class="main">카드 만들기</button></form>
-  <p id="findNote" class="soft" role="status"></p>
-  <ul id="findList" aria-label="찾은 소재"></ul>
-  <h2 id="h-topic">바로 볼 수 있는 예시</h2>
-  <div id="topics" class="chips" role="radiogroup" aria-labelledby="h-topic"></div>
-</section>
+<section id="news" aria-label="이번 주 바뀐 답"><!--news--><!--/news--></section>
 
 <main aria-label="카드 미리보기">
   <p id="question"><!--question--><!--/question--></p>
@@ -33,6 +27,14 @@
   </div>
   <p class="src" id="src"><!--source-->출처: GenRank.com. AI의 답변을 모은 것이며 특정 브랜드를 추천하지 않습니다.<!--/source--></p>
 </main>
+
+<section id="pick" aria-label="소재 고르기">
+  <form id="find" role="search" class="row"><label for="findText" class="grow">원하는 소재로 만들기 <input type="search" id="findText" maxlength="40" placeholder="예: 러닝화, 제습기, 텐트" autocomplete="off" enterkeyhint="go"></label><button id="findGo" class="main">카드 만들기</button></form>
+  <p id="findNote" class="soft" role="status"></p>
+  <ul id="findList" aria-label="찾은 소재"></ul>
+  <h2 id="h-topic">바로 볼 수 있는 예시</h2>
+  <div id="topics" class="chips" role="radiogroup" aria-labelledby="h-topic"></div>
+</section>
 
 <section id="auto" aria-label="소재 자동으로 받기">
   <details id="autoBox"><summary><span>매일 소재 자동으로 받기</span><small id="autoState"></small></summary>
@@ -97,7 +99,7 @@
 <article id="read" aria-label="카드에 담긴 내용과 근거"><!--read--><!--/read--></article>
 
 <nav id="more" aria-labelledby="h-more">
-  <h2 id="h-more">이번 주에 골라 둔 소재</h2>
+  <h2 id="h-more">바뀌거나 갈린 답 더 보기</h2>
   <ul><!--week--><!--/week--></ul>
 </nav>
 

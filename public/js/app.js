@@ -7,8 +7,9 @@ import { openEditor } from './editor.js';
 import { allTemplates, putTemplate, removeTemplate } from './store.js';
 import { storyOf, sayOf, picsOf, SAY } from './story.js';
 import { startInbox, made } from './inbox.js';
-import { readHtml, questionHtml, sourceHtml, hook, pageTitle } from './read.js';
+import { readHtml, newsHtml, questionHtml, sourceHtml, hook, pageTitle } from './read.js';
 import { splitNames, cardNames } from './pick.js';
+import { attach } from './change.js';
 
 const $ = (id) => document.getElementById(id), KEY = 'cardnews:v1';
 const saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
@@ -20,10 +21,12 @@ const keep = () => { try { localStorage.setItem(KEY, JSON.stringify({ tpl: S.tpl
 const wait = (m, retry) => { $('wait').hidden = !m; $('wait').textContent = m || ''; $('wait').classList.toggle('bad', !!retry); if (retry) { const b = document.createElement('button'); b.type = 'button'; b.textContent = '다시 열기'; b.onclick = () => location.reload(); $('wait').append(' ', b); } };
 const slow = setTimeout(() => wait('인터넷이 느려 카드를 여는 데 시간이 걸리고 있습니다. 아래 글로 내용을 먼저 볼 수 있습니다.'), 5000);
 const want = document.body.dataset; // 소재 주소(/q/소재)로 들어왔을 때 서버가 적어 둔 것
-const [questions, examples, pictures] = await Promise.all([fetch('data/questions.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch((e) => { clearTimeout(slow); wait('카드를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.', true); throw e; }), fetch('examples/examples.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({})), fetch('pictures/list.json').then((r) => (r.ok ? r.json() : [])).then((l) => new Set(l)).catch(() => new Set())]);
+const [questions, examples, pictures, changes] = await Promise.all([fetch('data/questions.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch((e) => { clearTimeout(slow); wait('카드를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.', true); throw e; }), fetch('examples/examples.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({})), fetch('pictures/list.json').then((r) => (r.ok ? r.json() : [])).then((l) => new Set(l)).catch(() => new Set()), fetch('api/changes').then((r) => (r.ok ? r.json() : {})).catch(() => ({}))]);
+// 이번 주에 답이 바뀐 소재면 그 이야기를 카드에 넣는다
+const factsOf = (q) => attach(computeFacts(q), changes);
 // 미리 그려 둔 그림: 소재 전용이 없으면 그 분야의 공용 그림을 쓴다
 const pictureOf = (x) => { const k = [x.q.slug, `field-${x.field}`].find((n) => pictures.has(n)); return x.q.slug in examples ? `examples/${x.q.slug}.jpg` : k && `pictures/${k}.jpg`; };
-const facts = Object.fromEntries(questions.map((q) => [q.slug, computeFacts(q)]));
+const facts = Object.fromEntries(questions.map((q) => [q.slug, factsOf(q)]));
 let mine = await allTemplates().catch(() => []);
 const list = () => [...TEMPLATES, ...mine], tpl = () => list().find((t) => t.id === S.tpl) || TEMPLATES[0];
 const accentOf = (t) => S.accents[t.id] || t.accent, accent = () => accentOf(tpl());
@@ -71,6 +74,7 @@ let opened = false;
 function address(f) { const p = !opened && location.pathname === '/' ? '/' : `/q/${f.slug}`; if (location.pathname !== p) history.replaceState(null, '', p); opened = true; inbox?.badge(); }
 function sync() {
   const f = facts[S.slug], w = work();
+  document.querySelectorAll('#news a[data-slug]').forEach((a) => (a.dataset.slug === f.slug ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
   document.querySelectorAll('#topics button').forEach((b) => b.setAttribute('aria-checked', b.dataset.slug === S.slug));
   $('question').innerHTML = questionHtml(f); $('src').innerHTML = sourceHtml(f); // 두 글 모두 read.js에서 특수문자를 바꿔 넣는다
   const q = found[S.slug]?.q || questions.find((x) => x.slug === S.slug); $('read').innerHTML = readHtml(f, w.title, !Object.keys(splitNames(q, cardNames(f))).length);
@@ -192,7 +196,7 @@ if (!later) sync(); else wait(`"${want.topic}" 카드를 만드는 중입니다.
 
 // --- 소재 모으기 ---
 inbox = await startInbox({
-  add(item) { found[item.id] = item; facts[item.id] ??= computeFacts(item.q); },
+  add(item) { found[item.id] = item; facts[item.id] ??= factsOf(item.q); },
   drop(id) { if (S.slug === id) { S.slug = questions[0].slug; sync(); } delete found[id]; },
   title: (id) => baseCopy(facts[id]).title,
   pageTitle: () => (opened && location.pathname !== '/' ? pageTitle(facts[S.slug].topic, hook(facts[S.slug])) : '카드뉴스 생성기'),
@@ -213,3 +217,11 @@ inbox = await startInbox({
   },
 });
 if (later) { clearTimeout(slow); if (!(await inbox.open({ slug: want.slug, topic: want.topic, text: want.text, field: want.field }))) sync(); }
+// 소식을 누르면 페이지를 새로 열지 않고 바로 카드로 만든다
+if (!$('news').children.length) $('news').innerHTML = newsHtml(changes);
+$('news').addEventListener('click', async (e) => {
+  const a = e.target.closest('a[data-slug]'); if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; e.preventDefault(); if (S.busy) return;
+  const c = changes.list?.find((x) => x.slug === a.dataset.slug); if (!c) return void (location.href = a.href);
+  wait(`"${c.topic}" 카드를 만드는 중입니다.`); if (innerWidth < 960) document.querySelector('main').scrollIntoView({ behavior: 'smooth' });
+  if (!(await inbox.open(c))) wait($('findNote').textContent); else wait('');
+});

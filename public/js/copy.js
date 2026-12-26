@@ -1,5 +1,7 @@
 // 문구: 로컬 AI에게 줄 주문서, 결과 검사, AI가 없을 때 쓰는 기본 문장
+import { changeTitle, changeSub } from './change.js';
 export function baseCopy(f) {
+  if (f.change) return { title: changeTitle(f.change), sub: changeSub(f.change), image: f.thing?.[0] || '' };
   const at = f.tie ? '첫 답에' : '첫 답은';
   const title = f.kind === 'all' ? `AI ${f.M}곳 모두 ${at} ${f.leader}` : f.kind === 'most' ? `AI ${f.M}곳 중 ${f.leaderVotes}곳, ${at} ${f.leader}` : `${f.topic}, AI마다 첫 답이 달랐다`;
   return { title, sub: `${f.topic}, AI ${f.M}곳에 물어봤다`, image: f.thing?.[0] || '' };

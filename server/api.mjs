@@ -6,6 +6,7 @@ const bad = (error, status = 400) => send({ error }, status), slugOk = (s) => ty
 export async function api(req, { key, store, who, allow }) {
   const url = new URL(req.url), path = url.pathname, origin = req.headers.get('origin');
   if (path === '/api/fields') return send(Object.entries(FIELDS).map(([id, [name]]) => ({ id, name })));
+  if (path === '/api/changes') return send((await store.get('changes')) || { list: [] });
   if (!['/api/plan', '/api/stories', '/api/recount', '/api/search'].includes(path)) return bad('없는 주소입니다', 404);
   if (req.method !== 'POST') return bad('POST만 됩니다', 405);
   if (origin && origin !== url.origin) return bad('다른 사이트에서는 쓸 수 없습니다', 403);
