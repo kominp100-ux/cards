@@ -14,7 +14,7 @@ import { attach } from './change.js';
 
 const $ = (id) => document.getElementById(id), KEY = 'cardnews:v1';
 const saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
-const S = { slug: null, mode: 'example', tpl: saved.tpl || 'magazine', accents: saved.accents || {}, account: saved.account || '', work: {}, busy: false };
+const S = { slug: null, mode: 'example', tpl: saved.tpl || 'ballot', accents: saved.accents || {}, account: saved.account || '', work: {}, busy: false };
 // PC의 QR을 찍은 폰이면 remote가 있고, PC에 대신 시킨다
 const pair = paired(), remote = pair.token ? new RemoteAI(pair.token, (s) => pcShow(s)) : null, ai = remote || new LocalAI(); let inbox = null;
 addEventListener('hashchange', () => { if (/^#pc=/.test(location.hash)) location.reload(); });

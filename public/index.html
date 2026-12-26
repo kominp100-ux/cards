@@ -11,17 +11,17 @@
 <body>
 <header>
   <h1>카드뉴스 생성기</h1>
-  <p class="who">일요일 밤, 이번 주에 올릴 카드뉴스를 아직 못 정했다면</p>
-  <p>템플릿은 한 번만 만드세요. 소재는 알아서 찾아 두니 제작만 누르면 카드 5장이 채워집니다. 인스타 계정을 운영하는 분을 위한 곳입니다.</p>
+  <p class="who">일요일 밤, 올릴 카드뉴스를 아직 못 정했다면</p>
+  <p>소재만 고르면 내 템플릿에 카드 5장이 채워집니다. 인스타 계정을 운영하는 분을 위한 곳입니다.</p>
 </header>
 
 <section id="tplBox" aria-labelledby="h-tpl">
-  <h2 id="h-tpl">내 템플릿</h2>
-  <p class="soft">칸을 끌어 내 디자인으로 만들 수 있습니다. 소재를 바꿔도 디자인은 그대로이고 내용만 새로 채워집니다.</p>
+  <div class="hrow"><h2 id="h-tpl">내 템플릿</h2><button id="tplCopy">디자인 고치기</button></div>
   <div id="templates" role="radiogroup" aria-labelledby="h-tpl"></div>
-  <div class="row"><button id="tplCopy">이 템플릿 고쳐서 만들기</button><button id="tplBlank">빈 템플릿 만들기</button></div>
   <div class="row" id="tplMine" hidden><button id="tplEdit">편집</button><button id="tplExport">파일로 저장</button><button id="tplDelete">삭제</button></div>
-  <details id="tplMore"><summary>색, 계정 이름, 템플릿 파일</summary>
+  <details id="tplMore"><summary>빈 템플릿, 색, 계정 이름</summary>
+    <p class="soft">칸을 끌어 내 디자인으로 만들 수 있습니다. 한 번만 만들어 두면, 소재를 바꿔도 디자인은 그대로이고 내용만 새로 채워집니다.</p>
+    <div class="row"><button id="tplBlank">빈 템플릿 만들기</button></div>
     <div class="row">
       <label for="accent">강조색 <input type="color" id="accent"></label>
       <label for="account" class="grow">계정 이름 <input type="text" id="account" placeholder="@my_account" maxlength="24" autocomplete="off"></label>

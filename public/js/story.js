@@ -22,6 +22,11 @@ export function storyOf(f) {
     close: { tag: `AI ${f.M}곳의 답, 어떠세요?`, head: rival ? `여러분의 첫 답은?\n${f.leader} vs ${rival}` : '여러분의 첫 답은?', points: ['댓글로 알려 주세요'] },
   };
 }
+// 마지막 장에서 고르게 할 이름 세 개: AI가 먼저 꼽은 순서대로, 모자라면 4주 동안 자주 나온 이름
+export function picksOf(f) {
+  const votes = {}; for (const x of f.firsts) for (const b of x.brands) votes[b] = (votes[b] || 0) + 1;
+  return [...new Set([...Object.keys(votes).sort((x, y) => votes[y] - votes[x] || f.names.indexOf(x) - f.names.indexOf(y)), ...f.top.map((t) => t.name)])].slice(0, 3);
+}
 // 장에 이야기를 정해 두지 않았으면 순서대로 채운다
 export const sayOf = (pages, i) => (SAY[pages[i].say] ? pages[i].say : i === 0 ? 'cover' : i === pages.length - 1 ? 'close' : ['first', 'top', 'quote', 'sources'][(i - 1) % 4]);
 

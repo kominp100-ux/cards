@@ -55,7 +55,7 @@ function props() {
   if (e.t === 'points') P.append(range('n', '줄 수', 1, 5, 1, () => e.n, (v) => (e.n = v)), range('size', '글자 크기', 22, 80, 2, () => e.size, (v) => (e.size = v)));
   if (e.t === 'dots') P.append(choose('정렬', [['left', '왼쪽'], ['center', '가운데'], ['right', '오른쪽']], () => e.align || 'left', (v) => (e.align = v)));
   if (e.ink) P.append(color('ink', '글자색', () => e.ink, (v) => { const m = e.t === 'dots' ? { ink: v + '66' } : inkSet(v); for (const k in m) if (e[k]) e[k] = m[k]; }));
-  if (e.bar) P.append(color('bar', e.t === 'bars' ? '막대색' : '점 색', () => e.bar, (v) => (e.bar = v)));
+  if (e.bar) P.append(color('bar', e.t === 'bars' ? '막대색' : e.t === 'tally' ? '표시 색' : '점 색', () => e.bar, (v) => (e.bar = v)));
   if (e.t === 'box' || e.t === 'stamp' || e.t === 'glow') P.append(color('fill', '색', () => e.fill, (v) => (e.fill = v)));
   if (e.t === 'image') P.append(choose('그림 번호', [[1, '그림 1'], [2, '그림 2'], [3, '그림 3'], [4, '그림 4']], () => e.pic || 1, (v) => (e.pic = v)), node('p', { textContent: '번호가 다르면 로컬 AI가 서로 다른 그림을 그립니다. 그림이 한 장뿐이면 다르게 잘라 보여줍니다.' }), range('shade', '어둡게', 0, .85, .05, () => e.shade || 0, (v) => (e.shade = v)), range('blur', '흐리게', 0, 30, 1, () => e.blur || 0, (v) => (e.blur = v)));
   const act = (t, fn, off) => { const b = node('button', { type: 'button', textContent: t, disabled: !!off }); b.onclick = () => { snap(); fn(); full(); }; return b; }, L = page().els, at = L.indexOf(e);
