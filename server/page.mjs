@@ -34,9 +34,9 @@ export async function page(url, store, html, key) {
   const topic = p?.f.topic || known?.topic, title = p ? pageTitle(topic, hook(p.f)) : topic ? `${topic} 카드뉴스 만들기` : '없는 소재입니다';
   const desc = p ? `"${p.f.question}"라고 AI ${p.f.M}곳에 물었더니: ${p.f.firsts.map((x) => `${x.ai} ${x.brands[0]}`).join(', ')}. 내 템플릿에 넣어 카드뉴스로 저장하세요. 출처: GenRank.com` : '여러 AI의 답을 내 템플릿에 넣어 카드뉴스로 만듭니다. 출처: GenRank.com';
   const image = `${origin}/${home ? 'og.jpg' : p?.pic || 'og.jpg'}`, addr = origin + (home ? '/' : '/q/' + slug), size = image.endsWith('og.jpg') ? [1200, 630] : [832, 1040];
-  const name = home ? '카드뉴스 생성기: 이번 주에 바뀐 AI의 답을 카드 5장으로' : title;
+  const name = home ? '카드뉴스 생성기: 템플릿은 한 번만, 내용은 매주 새로' : title;
   html = swap(html, 'meta', `<title>${esc(name)}</title>
-<meta name="description" content="${esc(home ? '이번 주에 올릴 카드뉴스를 아직 못 정한 인스타 계정 운영자를 위해, 이번 주에 바뀐 AI의 답을 찾아 내 템플릿으로 카드 5장을 만듭니다. 데이터 출처: GenRank.com' : desc)}">
+<meta name="description" content="${esc(home ? '이번 주에 올릴 카드뉴스를 아직 못 정한 인스타 계정 운영자를 위한 곳입니다. 템플릿을 한 번 만들어 두면, 매주 새로 나오는 소재로 카드 5장이 알아서 채워집니다. 데이터 출처: GenRank.com' : desc)}">
 ${topic || home ? `<link rel="canonical" href="${esc(addr)}">` : ''}${p || home ? '' : '<meta name="robots" content="noindex">'}
 <meta property="og:type" content="website"><meta property="og:site_name" content="카드뉴스 생성기"><meta property="og:locale" content="ko_KR"><meta property="og:url" content="${esc(addr)}">
 <meta property="og:title" content="${esc(home ? name : p ? hook(p.f) : title)}"><meta property="og:description" content="${esc(desc)}">
