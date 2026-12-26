@@ -101,3 +101,6 @@ header .who{font-weight:800;font-size:17px;margin-bottom:2px}
 @media(min-width:960px){#pcBar{margin-inline:48px}}
 /* 아래로 내리면 근거가 붙어 있는 카드 위로 올라와 덮는다. 없으면 카드가 표를 가린다 */
 @media(min-width:960px){#read,#more{position:relative;z-index:1;background:#fff}}
+/* 근거는 한 줄로 접어 둔다. 글은 첫 HTML에 그대로 있다 */
+#read summary{display:flex;align-items:center;gap:12px;min-height:56px;font-size:18px;font-weight:800;cursor:pointer;list-style:none}#read summary::-webkit-details-marker{display:none}#read summary::after{content:"";width:9px;height:9px;border:solid var(--ink);border-width:0 2px 2px 0;transform:translateY(-3px) rotate(45deg)}#read [open]>summary::after{transform:translateY(3px) rotate(225deg)}#read summary:hover{text-decoration:underline;text-underline-offset:4px}
+#read{padding-top:10px}#read h2{margin-top:14px}#read .grid4{margin-top:40px}#more{padding-top:24px}@media(max-width:959px){#read{padding-top:0}#read details{border-block:2px solid var(--line)}#read [open]{padding-bottom:24px}}

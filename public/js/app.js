@@ -80,7 +80,7 @@ function sync() {
   document.querySelectorAll('#news a[data-slug]').forEach((a) => (a.dataset.slug === f.slug ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
   document.querySelectorAll('#topics button').forEach((b) => b.setAttribute('aria-checked', b.dataset.slug === S.slug));
   $('question').innerHTML = questionHtml(f); $('src').innerHTML = sourceHtml(f); // 두 글 모두 read.js에서 특수문자를 바꿔 넣는다
-  const q = found[S.slug]?.q || questions.find((x) => x.slug === S.slug); $('read').innerHTML = readHtml(f, w.title, !Object.keys(splitNames(q, cardNames(f))).length);
+  const q = found[S.slug]?.q || questions.find((x) => x.slug === S.slug); const shown = $('read').firstElementChild?.open; $('read').innerHTML = readHtml(f, w.title, !Object.keys(splitNames(q, cardNames(f))).length); if (shown) $('read').firstElementChild.open = true; // 펼쳐 둔 근거는 소재를 바꿔도 펼쳐 둔다
   address(f); clearTimeout(slow); wait('');
   $('title').value = w.title; $('sub').value = w.sub; $('scene').value = w.image; $('accent').value = accent();
   const local = modeOf(S.slug) === 'local'; $('local').hidden = $('scenebox').hidden = !local; $('exnote').hidden = local; $('seg').hidden = !!found[S.slug]; inbox?.mark(S.slug); showLines(); picNav(); draw();
