@@ -59,8 +59,8 @@
   <div id="times" class="chips small" role="group" aria-label="예약한 시간"></div>
   <div class="row"><label for="newTime" class="grow">매일 받을 시간 <input type="time" id="newTime" value="09:00"></label><button id="addTime" class="main">예약</button></div>
   <p class="soft" id="timeNote"></p>
-  <h2 id="h-in" hidden>만든 카드</h2>
-  <ul id="inbox" aria-labelledby="h-in"></ul>
+  <details class="fold" id="foldMade" hidden><summary><h2 id="h-in">만든 카드 <span id="madeN"></span></h2></summary>
+  <ul id="inbox" aria-labelledby="h-in"></ul></details>
 </section>
 
 <div id="controls">

@@ -23,10 +23,10 @@ export const NEWS = 5;
 export function newsHtml(ch, max = NEWS) {
   if (!ch?.list?.length) return '';
   const next = new Date(Date.parse(ch.week) + 6048e5).toISOString().slice(0, 10);
-  return `<h2 id="h-news">찾아 둔 소재</h2>
+  return `<details class="fold" id="foldNews" open><summary><h2 id="h-news">찾아 둔 소재 <span id="newsN"></span></h2></summary>
 <p class="soft">매주 질문 ${ch.checked}개를 살펴 카드로 만들 만한 것을 골라 둡니다. 제작을 누르면 내 템플릿에 바로 채워집니다.</p>
 <ul>${ch.list.slice(0, max).map((c) => topicHtml(c, lineOf(c))).join('')}</ul>
-<p class="next">${md(ch.week)} 주 소재입니다. 다음 소재는 <b>${md(next)} 일요일</b>에 나옵니다. <a href="sunday.ics" download>일요일 알림을 내 달력에 넣기</a></p>`;
+<p class="next">${md(ch.week)} 주 소재입니다. 다음 소재는 <b>${md(next)} 일요일</b>에 나옵니다. <a href="sunday.ics" download>일요일 알림을 내 달력에 넣기</a></p></details>`;
 }
 
 // f: computeFacts 결과, exact: 이름이 나뉜 브랜드까지 정확히 센 경우에만 횟수를 적는다

@@ -37,7 +37,7 @@ export async function startInbox(app) {
 
   // --- 만든 카드 ---
   function show() {
-    $('h-in').hidden = !items.length;
+    $('foldMade').hidden = !items.length; $('madeN').textContent = `${items.length}개`;
     $('inbox').replaceChildren(...items.map((x) => {
       const see = node('button', { type: 'button', textContent: '다시 보기' }), del = node('button', { type: 'button', textContent: '지우기' }), li = node('li', {}, node('strong', { textContent: x.work?.title || app.title(x.id) }), node('span', { textContent: `${x.q.topic}, ${clock(x.at)}${app.posted(x.id) ? ', 인스타그램에 게시함' : ''}` }), node('div', { className: 'pick' }, see, del));
       if (x.id === current) li.setAttribute('aria-current', 'true');
@@ -53,7 +53,7 @@ export async function startInbox(app) {
   function topics() {
     const ul = $('news').querySelector('ul'); if (!ul || !pool.length) return; const list = read().queue.map((s) => info.get(s)).filter(Boolean);
     ul.innerHTML = list.map((x) => topicHtml(x, lineOf(x), fresh.has(x.slug))).join(''); // 글은 read.js에서 특수문자를 바꿔 넣는다
-    $('empty').hidden = !!list.length; app.marked?.();
+    $('newsN').textContent = `${list.length}개`; $('empty').hidden = !!list.length || !$('foldNews').open; app.marked?.();
   }
   function deliver(auto) {
     const { got, state } = take(read(), pool, week); write(state); if (auto) for (const s of got) fresh.add(s); topics(); badge(); return got;
@@ -114,6 +114,13 @@ export async function startInbox(app) {
     const now = Date.now(), due = lastDue([t], now), same = now - due < 6e4; write({ times: [...s.times, t].sort(), last: Math.max(s.last, same ? due - 1 : now) }); settings(); arm();
     note(`매일 ${t}에 새 소재 ${BATCH}개를 받습니다.`); check(); if (window.Notification?.permission === 'default') Notification.requestPermission().catch(() => {});
   };
+
+  // 접어 둔 칸은 다음에 열어도 접혀 있다. 만든 카드는 처음에 접어 둔다
+  const FOLD = 'cardnews:fold', folds = (() => { try { return JSON.parse(localStorage.getItem(FOLD)) || {}; } catch { return {}; } })();
+  for (const [id, first] of [['foldNews', true], ['foldMade', false]]) {
+    const d = $(id); if (!d) continue; d.open = folds[id] ?? first; const fit = () => { if (id === 'foldNews') { $('moreTopics').hidden = !d.open; $('empty').hidden = !d.open || !!$('news').querySelector('li'); } }; fit();
+    d.addEventListener('toggle', () => { fit(); if (folds[id] === d.open) return; folds[id] = d.open; try { localStorage.setItem(FOLD, JSON.stringify(folds)); } catch { /* 저장 못 해도 접힌다 */ } });
+  }
 
   if (!pool.length) { $('moreTopics').disabled = true; note('찾아 둔 소재를 불러오지 못했습니다. 잠시 뒤 새로고침해 주세요.', true); }
   else if (read().week !== week) deliver(false);
