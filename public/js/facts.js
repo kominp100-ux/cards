@@ -48,7 +48,7 @@ export function computeFacts(q) {
   for (const a of q.answers) if (ids.has(a.model)) for (const d of uniq(a.domains)) domains[d] = (domains[d] || 0) + 1;
 
   // 이 답들의 근거에서 나온 이야기. 찾아 둔 소재로 골랐을 때만 카드에 쓴다(change.js의 attach)
-  const at = (ai) => firsts.find((f) => f.ai === ai), clue = q.answers.some((a) => a.cites) ? traceOf(firsts.map((x) => ({ ai: x.ai, brands: x.brands, cites: q.answers.find((a) => a.model === x.model).cites })), q.week) : null;
+  const at = (ai) => firsts.find((f) => f.ai === ai), clue = q.answers.some((a) => a.cites) ? traceOf(firsts.map((x) => { const a = q.answers.find((y) => y.model === x.model); return { ai: x.ai, brands: x.brands, raw: a.entities.filter((e) => e.rank === 1).map((e) => e.name), cites: a.cites }; }), q.week) : null;
   if (clue) clue.quote = pickQuote(q, [at(clue.who)], at(clue.who).brands[0]) || firstLine(q, at(clue.who));
   return {
     clue, slug: q.slug, question: q.text, topic: q.topic, thing: q.thing, week: q.week, M, firsts, leader, leaderVotes, others, kind,

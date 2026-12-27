@@ -27,7 +27,7 @@ export function findOdd(h, meta, week) {
   return { slug: meta.slug, topic: meta.topic, field: meta.field, title: `AI ${l.length}곳은 ${a}, ${one[0]}만 ${b}`, score: l.length };
 }
 // 같은 분야가 이어지지 않게 놓는다. 그림이 장마다 준비된 예시(ready)는 앞에 둔다
-export function arrange(list) { const l = [...list].sort((a, b) => b.score - a.score), out = [], seen = {}; while (l.length) { const cost = (x) => x.score + (x.ready ? 15 : 0) - (seen[x.field] || 0) * 9; l.sort((a, b) => cost(b) - cost(a)); const x = l.shift(); seen[x.field] = (seen[x.field] || 0) + 1; out.push(x); } return out; }
+export function arrange(list) { const l = [...list].sort((a, b) => b.score - a.score), out = [], seen = {}, how = {}; while (l.length) { const cost = (x) => x.score + (x.ready ? 15 : 0) - (seen[x.field] || 0) * 9 - (how[x.how] || 0) * 14; l.sort((a, b) => cost(b) - cost(a)); const x = l.shift(); seen[x.field] = (seen[x.field] || 0) + 1; if (x.how) how[x.how] = (how[x.how] || 0) + 1; out.push(x); } return out; }
 
 // 이번 주 답변 전체(f)와 맞을 때만 카드에 쓴다
 export function attach(f, news) {

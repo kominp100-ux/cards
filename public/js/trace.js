@@ -1,5 +1,5 @@
 // 추천의 근거 따라가기: AI가 답하면서 무엇을 읽었는지 센다. AI를 쓰지 않는다. 서버, 브라우저, 준비 스크립트가 함께 쓴다.
-import { iga, arrange } from './change.js';
+import { iga, arrange } from './change.js'; import { brand } from './facts.js';
 // 답변의 cites: [{ d: 사이트, t: 제목, u: 주소 }]. 예전에 저장한 답변에는 없을 수 있다.
 const KINDS = [
   ['네이버 블로그', /(^|\.)blog\.naver\.com$/], ['유튜브', /(^|\.)(youtube\.com|youtu\.be)$/],
@@ -17,6 +17,18 @@ export function dayOf({ d, t = '', u }, week) {
   return { iso, age: Math.floor((Date.parse(week) - Date.parse(iso)) / 31557600000), label: `${y}년 ${+mo}월` }; // 올린 날과 주소의 날짜가 며칠 다른 글이 있어 달까지만 적는다
 }
 const OLD = 5; // 이만큼 오래된 글부터 이야기로 고른다(년)
+// 제목이 스스로 광고라고 밝힌 글. 제목 맨 앞이나 괄호 안에 적힌 것만 세고 "광고 없는", "협찬 아님" 같은 말은 뺀다
+const AD = /^[^0-9A-Za-z가-힣]*(유료 ?광고|광고|협찬|체험단)(?![0-9A-Za-z가-힣])|^[^0-9A-Za-z가-힣]*(협찬|체험단) ?후기|[[(（【] ?(유료 ?광고|광고|협찬|체험단)(?: ?(?:후기|포함))? ?[\])）】]/, NOT_AD = /(광고|협찬|체험단)[^가-힣]{0,2} ?(없|아님|아닌|아니|안 |차단|제거|대행|문의|X|x)|내돈내산/;
+export const adOf = (t) => { const m = !NOT_AD.test(t) && t.match(AD); return m ? (m[1] || m[2] || m[3]).replace('유료 ', '').replace('유료', '') : ''; };
+// 먼저 꼽은 회사의 자기 홈페이지. 이름의 영어 낱말과 사이트 이름이 똑같을 때만 인정한다(Red Bull과 redbull.com). 누구나 글을 올리는 곳은 뺀다
+const SHARED = /(^|\.)(google|youtube|naver|daum|kakao|instagram|facebook|tiktok|x|twitter|amazon|wikipedia|pinterest)\.|^(apps|play)\./, plain = (s) => s.toLowerCase().replace(/[^0-9a-z]/g, '');
+export const rootOf = (d) => { const p = d.toLowerCase().split('.'); let i = p.length - 2; if (i > 0 && /^(co|com|or|ne|org|net)$/.test(p[i])) i--; return p.slice(Math.max(0, i)).join('.'); }; // kr.sidiz.com은 sidiz.com
+const KO = { 'Red Bull': '레드불', Sidiz: '시디즈', Gillette: '질레트', Bose: '보스', Samsung: '삼성', IKEA: '이케아', 'K Car': '케이카' }; // 그 회사 페이지 제목에 한글로 적힌 것을 확인한 이름
+export function ownerOf(names, d) {
+  const l = kindOf(d) === '그 밖의 사이트' && !SHARED.test(d) ? plain(rootOf(d).split('.')[0]) : ''; if (l.length < 3) return null;
+  for (const s of names || []) for (const part of s.match(/[A-Za-z0-9][A-Za-z0-9 .&'’+-]*/g) || []) { const w = part.trim().split(/ +/); for (let n = 1; n <= Math.min(3, w.length); n++) { const en = w.slice(0, n).join(' '); if (plain(en) === l) return { co: s.match(/^([가-힣][가-힣 ]*?) ?\(/)?.[1] || KO[en] || brand(en), brand: brand(s) }; } }
+  return null;
+}
 const clean = (s) => String(s || '').replace(/^#+\s*/, '').split('\n')[0].replace(/\s*[:|-]\s*네이버\s*블로그\s*$/, '').replace(/\s+/g, ' ').trim();
 // 같은 글을 두 번 세지 않는다. 데이터를 준 GenRank 자신은 뺀다
 export function readsOf(cites) {
@@ -24,13 +36,20 @@ export function readsOf(cites) {
   return [...m.values()];
 }
 
-// answers: [{ ai, brands, cites }]. 이야기가 될 만한 것이 있으면 하나만 돌려준다
+// answers: [{ ai, brands, raw, cites }]. raw는 정리하기 전의 1순위 이름. 이야기가 될 만한 것이 있으면 하나만 돌려준다
 export function traceOf(answers, week = '') {
   const all = answers.map((a) => ({ ...a, reads: readsOf(a.cites) })), page = new Map(), kinds = {}; let total = 0;
   for (const a of all) for (const r of a.reads) { total++; const k = kindOf(r.d); kinds[k] = (kinds[k] || 0) + 1; const p = page.get(r.u) || { ...r, ais: [] }; p.ais.push(a.ai); page.set(r.u, p); }
   const by = Object.entries(kinds).sort((x, y) => (x[0] === '그 밖의 사이트') - (y[0] === '그 밖의 사이트') || y[1] - x[1]).map(([name, n]) => ({ name, n })), base = { total, kinds: by };
+  const each = all.filter((a) => a.brands.length).flatMap((a) => a.reads.map((r) => ({ a, r }))), tell = ({ a, r }, more) => ({ ...base, who: a.ai, brand: a.brands[0], n: 1, reads: [r], d: r.d, t: /^[\w-]+(\.[\w-]+)+$/.test(r.t) || !/[0-9A-Za-z가-힣]{2}/.test(r.t) ? r.d : r.t, of: a.reads.length, ...more });
+  // 제목에 광고라고 적힌 글을 보고 추천했다. 드물고 가장 놀라운 이야기라 맨 앞에 둔다
+  const ad = each.map((x) => ({ ...x, word: adOf(x.r.t) })).filter((x) => x.word).sort((x, y) => (y.word === '광고') - (x.word === '광고') || x.a.reads.length - y.a.reads.length)[0];
+  if (ad) return tell(ad, { kind: 'ad', word: ad.word, score: (ad.word === '광고' ? 174 : 168) + (/추천/.test(ad.r.t) ? 8 : 0) });
+  // 먼저 꼽은 회사의 자기 홈페이지를 보고 추천했다. 근거가 적을수록 앞에 둔다
+  const own = each.map((x) => ({ ...x, own: ownerOf(x.a.raw, x.r.d) })).filter((x) => x.own).sort((x, y) => x.a.reads.length - y.a.reads.length)[0];
   // 0. 오래된 글을 보고 추천했다. 주소에 적힌 날짜로만 판단한다
   const old = week ? all.filter((a) => a.brands.length).flatMap((a) => a.reads.map((r) => ({ a, r, day: dayOf(r, week) }))).filter((x) => x.day?.age >= OLD).sort((x, y) => (x.day.iso < y.day.iso ? -1 : 1))[0] : null;
+  if (own && !(old?.day.age >= 8)) return tell(own, { kind: 'own', ...own.own, score: 125 + Math.max(0, 8 - own.a.reads.length) * 4 });
   if (old) return { ...base, kind: 'old', who: old.a.ai, brand: old.a.brands[0], n: 1, reads: [old.r], d: old.r.d, t: /^[\w-]+(\.[\w-]+)+$/.test(old.r.t) ? old.r.d : old.r.t, day: old.day, of: old.a.reads.length, score: 100 + Math.min(old.day.age, 12) * 5 };
   // 1. 여러 AI가 같은 글 하나를 봤다
   const same = [...page.values()].filter((p) => p.ais.length >= 3 && p.t !== p.d).sort((x, y) => y.ais.length - x.ais.length)[0];
@@ -45,22 +64,24 @@ export function traceOf(answers, week = '') {
 }
 
 const cut = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
-export const traceTitle = (t, topic = '') => (t.kind === 'old' ? `${iga(t.who)} 본 글,\n${t.day.age}년 전 것이었다` : t.kind === 'same' ? `${topic && topic.length <= 6 ? `${topic} 추천한 AI ${t.n}곳,` : `AI ${t.n}곳이`}\n같은 글을 봤다` : t.kind === 'blog' ? `${iga(t.who)} 본 건\n블로그 글 ${t.n}개` : `${iga(t.who)} 본 건\n딱 한 페이지`);
+const ra = (s) => ((s.charCodeAt(s.length - 1) - 0xac00) % 28 ? '이라고' : '라고');
+export const traceTitle = (t, topic = '') => (t.kind === 'ad' ? `${iga(t.who)} 본 글,\n제목에 '${t.word}'${ra(t.word)} 써 있었다` : t.kind === 'own' ? `${iga(t.who)} 먼저 꼽은 ${t.co},\n${t.of > 1 ? '근거에 그 회사 홈페이지' : '근거는 그 회사 홈페이지뿐'}` : t.kind === 'old' ? `${iga(t.who)} 본 글,\n${t.day.age}년 전 것이었다` : t.kind === 'same' ? `${topic && topic.length <= 6 ? `${topic} 추천한 AI ${t.n}곳,` : `AI ${t.n}곳이`}\n같은 글을 봤다` : t.kind === 'blog' ? `${iga(t.who)} 본 건\n블로그 글 ${t.n}개` : `${iga(t.who)} 본 건\n딱 한 페이지`);
 export const traceSub = (t, topic) => `${topic} 추천, 근거를 따라가 봤다`;
-export const traceLine = (t) => (t.kind === 'old' ? `${iga(t.who)} 근거로 든 글은 ${t.day.label}에 올라온 것` : t.kind === 'same' ? `AI ${t.n}곳의 근거에 같은 글이 있었다` : t.kind === 'blog' ? `${iga(t.who)} 든 근거는 블로그 글 ${t.n}개` : `${iga(t.who)} 든 근거는 딱 한 페이지`);
+export const traceLine = (t) => (t.kind === 'ad' ? `${t.who}, '${t.word}'${ra(t.word)} 적힌 글을 근거로 들었다` : t.kind === 'own' ? `${iga(t.who)} 먼저 꼽은 ${t.co}, ${t.of > 1 ? `근거 ${t.of}개 가운데 하나가` : '근거 하나가'} 그 회사 홈페이지` : t.kind === 'old' ? `${iga(t.who)} 근거로 든 글은 ${t.day.label}에 올라온 것` : t.kind === 'same' ? `AI ${t.n}곳의 근거에 같은 글이 있었다` : t.kind === 'blog' ? `${iga(t.who)} 든 근거는 블로그 글 ${t.n}개` : `${iga(t.who)} 든 근거는 딱 한 페이지`);
 // 한 줄로 쓸 때(검색 제목, 목록)
 export const flatTitle = (t, topic) => traceTitle(t, topic).replace('\n', ' ');
 export const NOTE = '블로그 글을 근거로 들었다고 해서 광고이거나 틀린 답이라는 뜻은 아닙니다. AI가 답에 함께 적은 출처만 셌고, 적지 않은 자료는 알 수 없습니다.';
 
-export const noteOf = (t) => (t.kind === 'old' ? '오래된 글을 근거로 들었다고 해서 틀린 답이라는 뜻은 아닙니다. 올라온 때는 글 주소에 적힌 날짜이고, 그 뒤에 내용을 고쳤을 수 있습니다.' : NOTE);
+export const noteOf = (t) => (t.kind === 'ad' ? '광고라고 적힌 글을 근거로 들었다고 해서 틀린 답이라는 뜻은 아닙니다. 제목에 적힌 글자만 보고 골랐고, 적지 않은 글은 알 수 없습니다.' : t.kind === 'own' ? '회사 홈페이지를 근거로 들었다고 해서 틀린 답이거나 대가를 받은 답이라는 뜻은 아닙니다. 회사 이름과 사이트 이름이 똑같은 것만 골랐습니다.' : t.kind === 'old' ? '오래된 글을 근거로 들었다고 해서 틀린 답이라는 뜻은 아닙니다. 올라온 때는 글 주소에 적힌 날짜이고, 그 뒤에 내용을 고쳤을 수 있습니다.' : NOTE);
 
 // 장마다 들어갈 이야기. 자리는 바뀐 답, 첫 답 이야기와 같다
 export function traceStory(t, f) {
   const top = t.kinds.slice(0, 5), names = (a, n) => (a.length > n ? `${a.slice(0, n).join(', ')} 외 ${a.length - n}곳` : a.join(', '));
-  const saw = t.kind === 'old' ? [`올라온 때는 ${t.day.label}`, `올라온 곳은 ${t.d}`, ...(t.t === t.d ? [] : [`글 제목은 "${cut(t.t, 44)}"`]), t.of > 1 ? `${iga(t.who)} 적은 근거 ${t.of}개 가운데 하나` : `${iga(t.who)} 적은 근거는 이것 하나`] : t.kind === 'same' ? [`${names(t.ais, 4)}의 근거에 모두 나온 글`, `글 제목은 "${cut(t.t, 44)}"`, `올라온 곳은 ${t.d}`] : t.kind === 'blog' ? t.reads.slice(0, 4).map((r) => `"${cut(r.t, 40)}"`) : [`근거로 적은 곳은 ${t.d} 하나`, `제목은 "${cut(t.t, 44)}"`, `먼저 꼽은 이름은 ${t.brand}`];
+  const part = t.of > 1 ? `${iga(t.who)} 적은 근거 ${t.of}개 가운데 하나` : `${iga(t.who)} 적은 근거는 이것 하나`, place = kindOf(t.d || '') === '그 밖의 사이트' ? t.d : kindOf(t.d || '');
+  const saw = t.kind === 'ad' ? [`글 제목은 "${cut(t.t, 44)}"`, `올라온 곳은 ${place}`, part, `먼저 꼽은 이름은 ${t.brand}`] : t.kind === 'own' ? [`먼저 꼽은 이름은 ${t.brand}`, `근거로 적은 곳은 ${t.d}`, ...(t.t === t.d ? [] : [`페이지 제목은 "${cut(t.t, 44)}"`]), part] : t.kind === 'old' ? [`올라온 때는 ${t.day.label}`, `올라온 곳은 ${t.d}`, ...(t.t === t.d ? [] : [`글 제목은 "${cut(t.t, 44)}"`]), t.of > 1 ? `${iga(t.who)} 적은 근거 ${t.of}개 가운데 하나` : `${iga(t.who)} 적은 근거는 이것 하나`] : t.kind === 'same' ? [`${names(t.ais, 4)}의 근거에 모두 나온 글`, `글 제목은 "${cut(t.t, 44)}"`, `올라온 곳은 ${t.d}`] : t.kind === 'blog' ? t.reads.slice(0, 4).map((r) => `"${cut(r.t, 40)}"`) : [`근거로 적은 곳은 ${t.d} 하나`, `제목은 "${cut(t.t, 44)}"`, `먼저 꼽은 이름은 ${t.brand}`];
   return {
     cover: { tag: '추천의 근거', head: f.topic, points: [traceLine(t), `AI ${f.M}곳이 답에 적은 근거는 모두 ${t.total}개`, `질문은 "${f.question}"`] },
-    first: { tag: '무엇을 봤나', head: t.kind === 'same' ? `AI ${t.n}곳이 함께 본 글` : t.kind === 'blog' ? `${iga(t.who)} 본 글` : t.kind === 'old' ? `${iga(t.who)} 본 ${t.day.age}년 전 글` : `${iga(t.who)} 본 페이지`, points: saw },
+    first: { tag: '무엇을 봤나', head: t.kind === 'same' ? `AI ${t.n}곳이 함께 본 글` : t.kind === 'blog' ? `${iga(t.who)} 본 글` : t.kind === 'old' ? `${iga(t.who)} 본 ${t.day.age}년 전 글` : t.kind === 'ad' ? `${iga(t.who)} 본 글` : t.kind === 'own' ? `${iga(t.who)} 본 홈페이지` : `${iga(t.who)} 본 페이지`, points: saw },
     top: { tag: '근거의 종류', head: `근거 ${t.total}개를 나눠 보니`, points: top.slice(0, 4).map((k) => `${k.name} ${k.n}개`) },
     close: { tag: '여러분은 어떠세요?', head: '여러분은 무엇을\n보고 고르나요?', points: ['댓글로 알려 주세요'] },
   };
@@ -75,22 +96,24 @@ export const CHOICES = ['블로그 후기', '영상 리뷰', '주변 사람의 �
 // 찾아 둔 소재에 넣을 한 줄. 카드 내용은 답변에서 다시 계산하므로 여기에는 이야기의 종류만 담는다
 export const traceItem = (t, m) => ({ slug: m.slug, topic: m.topic, field: m.field, kind: 'trace', line: traceLine(t), title: flatTitle(t, m.topic), score: t.score - (t.kind === 'old' && ['fun', 'study'].includes(m.field) ? 45 : 0) }); // 영화나 책은 오래된 글을 봐도 놀랍지 않아 뒤로 보낸다
 // 찾은 이야기에서 목록에 넣을 것을 고른다. 답이 바뀐 소재는 그 이야기를 남기고, 여러 AI가 같은 글을 본 것만 근거 이야기를 앞세운다
-const MAX = { old: 24, same: 40, one: 8, blog: 16 }, FIRST = 'restaurant-brands-best-general';
+// 앱이나 강의는 자기 홈페이지를 보는 것이 당연해 넣지 않는다
+const MAX = { ad: 20, own: 24, old: 24, same: 40, one: 8, blog: 16 }, FIRST = 'restaurant-brands-best-general';
 export function pickTraces(found, changed) {
-  const n = {}, l = arrange(found.filter((x) => ['old', 'same'].includes(x.how) || !changed.has(x.slug))).filter((x) => (n[x.how] = (n[x.how] || 0) + 1) <= MAX[x.how]), i = l.findIndex((x) => x.slug === FIRST);
+  const n = {}, l = arrange(found.filter((x) => !(x.how === 'own' && ['app', 'study', 'fun'].includes(x.field)) && (['ad', 'own', 'old', 'same'].includes(x.how) || !changed.has(x.slug)))).filter((x) => (n[x.how] = (n[x.how] || 0) + 1) <= MAX[x.how]), i = l.findIndex((x) => x.slug === FIRST);
   if (i >= 0 && i < 6) l.splice(6, 0, ...l.splice(i, 1)); // 처음 열 때 이미 보이는 소재는 뒤로
   return l.map(({ score, how, ready, ...x }) => x);
 }
-// 근거를 따라간 소재와 답이 바뀐 소재를 번갈아 놓는다
+// 앞의 것을 n개 놓을 때마다 뒤의 것을 하나 놓는다
+const weave = (a, b, n) => { const out = [], x = [...a], y = [...b]; while (x.length || y.length) out.push(...x.splice(0, n), ...y.splice(0, 1)); return out; };
+// 근거를 따라간 소재 셋마다 답이 바뀐 소재를 하나 놓는다
 export function mix(ch) {
-  const a = ch?.traces || [], used = new Set(a.map((x) => x.slug)), b = (ch?.list || []).filter((x) => !used.has(x.slug)), out = [];
-  for (let i = 0; i < Math.max(a.length, b.length); i++) { if (a[i]) out.push(a[i]); if (b[i]) out.push(b[i]); }
-  return out;
+  const a = ch?.traces || [], used = new Set(a.map((x) => x.slug)), b = (ch?.list || []).filter((x) => !used.has(x.slug));
+  return weave(a, b, 3);
 }
-// 새 주를 다 살피기 전에는 지난주 소재와 번갈아 놓는다. 일요일에는 바뀐 답만 먼저 나오므로 지난주의 근거 이야기를 앞에 둔다
+// 새 주를 다 살피기 전에는 지난주 소재와 섞는다. 일요일에는 바뀐 답만 먼저 나오므로 지난주의 근거 이야기를 앞에 둔다
 // 지난주 소재에는 기준 주(week)를 달아 둔다. 서버의 첫 화면과 소재 목록이 같은 순서를 쓴다
 export function topicsOf(ch) {
-  const now = mix(ch); if (!ch?.prev) return now; const old = mix(ch.prev).map((x) => ({ ...x, week: ch.prev.week })), out = new Map();
-  for (let i = 0; i < Math.max(now.length, old.length); i++) for (const x of [old[i], now[i]]) if (x && !out.has(x.slug)) out.set(x.slug, x);
+  if (!ch?.prev) return mix(ch); const old = (l) => (l || []).map((x) => ({ ...x, week: ch.prev.week })), out = new Map(), t = weave(ch.traces || [], old(ch.prev.traces), 1), has = new Set(t.map((x) => x.slug));
+  for (const x of weave(t, weave(ch.list || [], old(ch.prev.list), 1).filter((x) => !has.has(x.slug)), 3)) if (!out.has(x.slug)) out.set(x.slug, x);
   return [...out.values()];
 }

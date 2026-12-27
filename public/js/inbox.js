@@ -2,6 +2,7 @@
 import { allItems, putItems, removeItems } from './store.js';
 import { usable, splitNames, cardNames } from './pick.js';
 import { topicHtml, nowHtml, lineOf } from './read.js';
+import { traceLine, flatTitle } from './trace.js';
 import { NOTICE, tellSlow } from './notice.js';
 import { move, count, sortable, toast, morph } from './motion.js';
 const $ = (id) => document.getElementById(id), KEY = 'cardnews:auto', OLD = 'cardnews:collect', MAX = 30, BATCH = 5, QUEUE = 20;
@@ -24,10 +25,13 @@ export function nextDue(times, now) {
   const all = times.flatMap((t) => [0, 1].map((add) => { const [h, m] = t.split(':').map(Number), d = new Date(now); d.setDate(d.getDate() + add); d.setHours(h, m, 0, 0); return +d; }));
   return Math.min(...all.filter((t) => t > now));
 }
-// 아직 보여 주지 않은 소재를 앞에서부터 꺼낸다. 새 주가 나오면 답이 바뀌므로 처음부터 다시 시작한다
+// 이미 만든 이야기인지 견줄 때 쓰는 글. 개수만 달라진 것(블로그 글 5개 → 4개)은 같은 이야기로 본다
+export const tale = (s) => String(s || '').replace(/\s+/g, ' ').trim().replace(/근거 \d+개 가운데 하나가/, '근거 하나가').replace(/\d+(?=개|곳|년 전)/g, '#');
+const told = (s, x) => !!s.made?.[x.slug]?.includes(tale(lineOf(x)));
+// 아직 보여 주지 않은 소재를 앞에서부터 꺼낸다. 새 주가 나오면 답이 바뀌므로 처음부터 다시 시작하되, 전에 만든 것과 이야기가 같은 소재는 건너뛴다
 export function take(s, pool, week, n = BATCH) {
   // 함께 보여 주는 지난주 소재(x.week)는 그때 이미 본 것을 다시 꺼내지 않고, 목록에 있던 것은 새 소재 아래에 남겨 둔다
-  const fresh = s.week === week, old = new Set(pool.filter((x) => x.week && x.week === s.week).map((x) => x.slug)), stay = (l) => (fresh ? l : l.filter((k) => old.has(k))), seen = stay(s.seen), got = pool.filter((x) => !seen.includes(x.slug)).slice(0, n).map((x) => x.slug);
+  const fresh = s.week === week, old = new Set(pool.filter((x) => x.week && x.week === s.week).map((x) => x.slug)), stay = (l) => (fresh ? l : l.filter((k) => old.has(k))), seen = stay(s.seen), got = pool.filter((x) => !seen.includes(x.slug) && !told(s, x)).slice(0, n).map((x) => x.slug);
   return { got, state: { week, seen: [...seen, ...got], queue: [...got, ...stay(s.queue)].slice(0, QUEUE) } };
 }
 const clock = (t) => { const d = new Date(t), days = Math.round((new Date(t).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5); return `${{ '-1': '어제', 0: '오늘', 1: '내일' }[days] || `${d.getMonth() + 1}월 ${d.getDate()}일`} ${d.toTimeString().slice(0, 5)}`; };
@@ -58,8 +62,12 @@ export async function startInbox(app) {
   const badge = () => { document.title = (fresh.size ? `(${fresh.size}) ` : '') + app.pageTitle(); };
 
   // --- 찾아 둔 소재 ---
+  // 만든 소재마다 어떤 이야기였는지 적어 둔다. 카드를 지워도 남는다
+  const talesOf = (x) => { const t = tale(app.title(x.id)), c = usable(x.q)?.f.clue, flat = c && tale(flatTitle(c, x.q.topic)); const h = info.get(x.q.slug); return [t, flat === t && tale(traceLine(c)), h?.from && t.includes(h.from) && t.includes(h.to) && tale(lineOf(h))].filter(Boolean); };
+  function remember(slug, tales) { const was = read().made || {}, { [slug]: old = [], ...rest } = was; write({ made: Object.fromEntries([...Object.entries(rest), [slug, [...new Set([...old, ...tales])].filter(Boolean).slice(-8)]].slice(-400)) }); }
+  if (!read().made) for (const x of items.toReversed()) remember(x.q.slug, talesOf(x)); // 이 기록이 생기기 전에 만든 카드
   function topics() {
-    const ul = $('news').querySelector('ul'); if (!ul || !pool.length) return; const list = read().queue.map((s) => info.get(s)).filter(Boolean);
+    const ul = $('news').querySelector('ul'); if (!ul || !pool.length) return; const { queue, made: past = {} } = read(), list = queue.map((s) => info.get(s)).filter(Boolean).map((x) => (past[x.slug] ? { ...x, again: true } : x));
     // 맨 앞 소재는 첫 화면 맨 위에 두고, 나머지를 목록에 놓는다. 글은 read.js에서 특수문자를 바꿔 넣는다
     move(() => [...$('now').children, ...ul.children], (e) => e.dataset.slug || e.querySelector('[data-slug]')?.dataset.slug, () => {
       $('now').innerHTML = list.length ? nowHtml(list[0], fresh.has(list[0].slug)) : ''; ul.innerHTML = list.slice(1).map((x) => topicHtml(x, lineOf(x), fresh.has(x.slug))).join('');
@@ -96,16 +104,16 @@ export async function startInbox(app) {
   // 제작: 답변을 받아 지금 템플릿에 채운다. look이면 보여 주기만 하고 AI 제작은 하지 않는다
   async function make(h, look, go) {
     if (busy || app.busy()) { note('지금 만드는 카드가 끝나면 다시 눌러 주세요.', true); return false; }
-    const gone = () => { fresh.delete(h.slug); write({ queue: read().queue.filter((s) => s !== h.slug) }); topics(); badge(); };
+    const gone = (x) => { if (x !== false) remember(h.slug, [tale(lineOf(h)), ...(x ? talesOf(x) : [])]); fresh.delete(h.slug); write({ queue: read().queue.filter((s) => s !== h.slug) }); topics(); badge(); };
     busy = true; const seen = go ? morph(go, '확인', true).then(app.top) : null;
     try {
       if (app.ready(h.slug, h.week || week, true)) { await seen; app.ready(h.slug, h.week || week); if (!look) gone(); note(''); return true; }
       app.wait(`"${h.topic}" 카드를 만드는 중입니다.`);
-      const old = items.find((x) => x.q.slug === h.slug && (!week || x.q.week === (h.week || week))); if (old) { await seen; if (!look) gone(); app.wait(''); note(''); app.make(old.id, look); return true; }
+      const old = items.find((x) => x.q.slug === h.slug && (!week || x.q.week === (h.week || week))); if (old) { await seen; if (!look) gone(old); app.wait(''); note(''); app.make(old.id, look); return true; }
       const [q] = (await ask('/api/stories', { slugs: [h.slug], week: h.week }, NOTICE.answerFail, app.wait)).list, can = q && usable(q);
-      if (!can) { await seen; gone(); const m = NOTICE.noAnswer(h.topic); app.wait(m); note(m, true); return false; }
+      if (!can) { await seen; gone(false); const m = NOTICE.noAnswer(h.topic); app.wait(m); note(m, true); return false; }
       await exact(q, can.f, app.wait); const id = `${q.slug}@${q.week}`; if (!items.some((x) => x.id === id)) await keep({ id, at: Date.now(), n: 0, field: h.field, reason: usable(q).reason, q });
-      await seen; if (!look) gone(); app.wait(''); note(''); app.make(id, look); return true;
+      await seen; if (!look) gone(items.find((x) => x.id === id)); app.wait(''); note(''); app.make(id, look); return true;
     } catch (e) { await seen; if (go) morph(go, '제작'); app.wait(e.message); note(e.message, true); return false; } finally { busy = false; }
   }
   for (const id of ['now', 'news']) $(id).addEventListener('click', (e) => { const a = e.target.closest('a[data-slug]'), h = a && info.get(a.dataset.slug); if (!h || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; e.preventDefault(); make(h, false, a.querySelector('.go')); });

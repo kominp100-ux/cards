@@ -122,7 +122,7 @@ main{display:flex;flex-direction:column;margin-top:4px;padding-top:4px}#question
 #now{padding:14px var(--pad) 0}#now:empty{display:none}#now a{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:14px;align-items:center;padding:12px 0;border-block:2px solid var(--ink);text-decoration:none;font-weight:400}
 #now strong{font-size:18px;font-weight:800;line-height:1.3}#now a>span{font-size:14px;line-height:1.4;color:var(--soft)}#now em{font-style:normal;font-size:13px;color:var(--red);margin-left:4px}
 #now .go{grid-area:1/2/3/3;display:grid;place-items:center;min-height:48px;padding:0 20px;background-color:var(--red);color:#fff;border-radius:6px;font-weight:800}
-#now small,#news small{font-size:13px;font-weight:600;color:var(--soft);display:inline-block}
+#now small,#news small{font-size:13px;font-weight:600;color:var(--soft);display:inline-block}#now small.again,#news small.again{color:var(--red)}
 @media(min-width:960px){body{grid-template-rows:repeat(7,auto) 1fr}#now{grid-column:1}main{grid-row:1/9}}
 @media(max-width:959px){#now{padding-top:8px}#now a{padding:9px 0}}
 #photoBtn small{font-size:13px;font-weight:500;color:var(--soft);margin-left:4px}

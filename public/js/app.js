@@ -291,4 +291,4 @@ inbox = await startInbox({
 if (remote) remote.dial(); else if (pair.own) say('이 PC가 연결을 받는 쪽입니다. QR은 폰으로 찍어 주세요.');
 // 전에 폰을 연결해 둔 PC면 새로고침해도 이어서 받는다
 if (host?.saved) { share(); ai.connect().then((r) => { if (r.state === 'ok') { $('offline').hidden = true; $('online').hidden = false; } }).catch(() => {}); }
-if (later) { clearTimeout(slow); if (!(await inbox.open({ slug: want.slug, topic: want.topic, field: want.field }))) { const m = $('wait').textContent; sync(); wait(m); } }
+if (later) { clearTimeout(slow); if (!(await inbox.open({ slug: want.slug, topic: want.topic, field: want.field, week: want.week || undefined }))) { const m = $('wait').textContent; sync(); wait(m); } }

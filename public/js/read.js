@@ -27,7 +27,7 @@ export function traceHtml(f) {
 }
 // 찾아 둔 소재 한 줄. 자바스크립트가 없어도 소재 주소로 열린다
 export const lineOf = (x) => x.line || (x.from ? `${x.kind === 'lead' ? '가장 많이 꼽힌 답이 한 주 만에' : `${x.ai}의 답이 3주 만에`}: ${x.from} → ${x.to}` : x.title);
-const badge = (x, fresh) => (fresh ? ' <em>새 소재</em>' : '') + (x.week ? ` <small>${md(x.week)} 주</small>` : '');
+const badge = (x, fresh) => (fresh ? ' <em>새 소재</em>' : '') + (x.week ? ` <small>${md(x.week)} 주</small>` : '') + (x.again ? ' <small class="again">전에 만든 소재, 새 이야기</small>' : '');
 export const topicHtml = (x, line, fresh) => `<li><a href="/q/${esc(x.slug)}" data-slug="${esc(x.slug)}"><strong>${esc(x.topic)}${badge(x, fresh)}</strong><span>${esc(line)}</span><b class="go">제작</b></a><a class="origin" href="${GENRANK}${esc(x.slug)}" target="_blank" rel="noopener">GenRank.com에서 "${esc(x.topic)}" 질문 보기</a></li>`;
 // 첫 화면 맨 위의 소재 한 줄. 누르면 바로 카드가 된다
 export const nowHtml = (x, fresh) => `<a href="/q/${esc(x.slug)}" data-slug="${esc(x.slug)}"><strong>${esc(x.topic)}${badge(x, fresh)}</strong><span>${esc(lineOf(x))}</span><b class="go">제작</b></a>`;
@@ -37,7 +37,7 @@ export function newsHtml(ch, max = NEWS) {
   if (!topicsOf(ch).length) return '';
   const next = new Date(Date.parse(ch.week) + 6048e5).toISOString().slice(0, 10);
   return `<details class="fold" id="foldNews" open><summary><h2 id="h-news">찾아 둔 소재 <span id="newsN"></span></h2></summary>
-<p class="soft">${ch.prev ? `${md(ch.week)} 주 소재를 찾는 중입니다. 다 찾을 때까지 ${md(ch.prev.week)} 주 소재도 함께 보여 드립니다.` : `매주 질문 ${ch.checked}개를 살펴 카드로 만들 만한 것을 골라 둡니다.`}</p>
+<p class="soft">${ch.prev ? `AI가 광고 글, 그 회사 홈페이지, 오래된 글을 보고 추천한 것부터 골라 둡니다. ${md(ch.week)} 주 소재가 찰 때까지 ${md(ch.prev.week)} 주 것도 함께 보여 드립니다.` : `매주 질문 ${ch.checked}개를 살펴, AI가 광고 글, 그 회사 홈페이지, 오래된 글을 보고 추천한 것부터 골라 둡니다.`}</p>
 <ul>${topicsOf(ch).slice(1, max).map((c) => topicHtml(c, lineOf(c))).join('')}</ul>
 <p class="next">${md(ch.week)} 주 소재입니다. 다음 소재는 <b>${md(next)} 일요일</b>에 나옵니다. <a href="sunday.ics" download>일요일 알림을 내 달력에 넣기</a></p></details>`;
 }

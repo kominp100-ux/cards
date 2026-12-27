@@ -35,14 +35,14 @@ export async function page(url, store, html, key) {
   const topic = p?.f.topic || known?.topic, title = p ? pageTitle(topic, hook(p.f)) : topic ? `${topic} 카드뉴스 만들기` : '없는 소재입니다';
   const desc = p ? `"${p.f.question}"라고 AI ${p.f.M}곳에 물었더니: ${p.f.firsts.map((x) => `${x.ai} ${x.brands[0]}`).join(', ')}. 내 템플릿에 넣어 카드뉴스로 저장하세요. 출처: GenRank.com` : '여러 AI의 답을 내 템플릿에 넣어 카드뉴스로 만듭니다. 출처: GenRank.com';
   const image = `${origin}/${home ? 'og.jpg' : p?.pic || 'og.jpg'}`, addr = origin + (home ? '/' : '/q/' + slug), size = image.endsWith('og.jpg') ? [1200, 630] : [832, 1040];
-  const name = home ? '카드뉴스 생성기: 템플릿은 한 번만, 내용은 매주 새로' : title;
+  const name = home ? '카드뉴스 생성기: AI가 무엇을 보고 추천했는지 매주 캐내 드립니다' : title;
   html = swap(html, 'meta', `<title>${esc(name)}</title>
-<meta name="description" content="${esc(home ? '이번 주에 올릴 카드뉴스를 아직 못 정한 인스타 계정 운영자를 위한 곳입니다. 템플릿을 한 번 만들어 두면, 매주 새로 나오는 소재로 카드 5장이 알아서 채워집니다. 데이터 출처: GenRank.com' : desc)}">
+<meta name="description" content="${esc(home ? '이번 주에 올릴 카드뉴스를 아직 못 정한 인스타 계정 운영자를 위한 곳입니다. AI가 광고 글이나 그 회사 홈페이지를 보고 추천한 것까지 찾아 두고, 한 번 만든 내 템플릿에 카드 5장으로 채웁니다. 데이터 출처: GenRank.com' : desc)}">
 ${topic || home ? `<link rel="canonical" href="${esc(addr)}">` : ''}${p || home ? '' : '<meta name="robots" content="noindex">'}
 <meta property="og:type" content="website"><meta property="og:site_name" content="카드뉴스 생성기"><meta property="og:locale" content="ko_KR"><meta property="og:url" content="${esc(addr)}">
 <meta property="og:title" content="${esc(home ? name : p ? hook(p.f) : title)}"><meta property="og:description" content="${esc(desc)}">
 <meta property="og:image" content="${esc(image)}"><meta property="og:image:width" content="${size[0]}"><meta property="og:image:height" content="${size[1]}"><meta name="twitter:card" content="summary_large_image">`);
-  if (!home) html = html.replace('<body>', `<body data-slug="${esc(topic ? slug : '')}" data-topic="${esc(topic || '')}" data-text="${esc(p?.f.question || known?.text || '')}" data-field="${esc(p?.field || known?.field || '')}">`);
+  if (!home) html = html.replace('<body>', `<body data-slug="${esc(topic ? slug : '')}" data-topic="${esc(topic || '')}" data-text="${esc(p?.f.question || known?.text || '')}" data-field="${esc(p?.field || known?.field || '')}" data-week="${ch?.prev?.week === p?.f.week && (p?.f.trace || p?.f.change) ? p.f.week : ''}">`);
   if (p) { html = swap(html, 'question', questionHtml(p.f)); html = swap(html, 'source', sourceHtml(p.f)); html = swap(html, 'read', readHtml(p.f, p.title, p.exact)); }
   html = swap(html, 'news', newsHtml(ch)); html = swap(html, 'now', topNow(ch));
   // 첫 화면에 다 못 실은 바뀐 답을 먼저, 그다음 답이 갈린 소재

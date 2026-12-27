@@ -1,5 +1,5 @@
 import { sayOf, subLines, picksOf } from './story.js';
-import { SWAP, CHOICES, kindOf } from './trace.js';
+import { SWAP, CHOICES, kindOf, rootOf } from './trace.js';
 import { iga } from './change.js';
 // 템플릿의 칸에 내용을 끼워 넣어 1080×1350 카드로 그린다.
 export const W = 1080, H = 1350;
@@ -91,10 +91,11 @@ function clip(c, s, w, size, weight, max) { font(c, size, weight); let l = wrap(
 function reads(c, e, t) {
   const pad = e.flat ? 0 : 46, w = e.w - pad * 2, x = e.x + pad, faint = e.soft || e.ink, put = (l, size, weight, fill, y, lh = 1.3) => { font(c, size, weight); c.fillStyle = fill; c.textAlign = 'left'; c.textBaseline = 'middle'; for (const s of l) { c.fillText(s, x, y + size * lh / 2); y += size * lh; } return y; };
   const from = (r) => (kindOf(r.d) === '그 밖의 사이트' ? r.d : kindOf(r.d));
-  if (t.kind === 'old') { // 올라온 날을 크게
-    const [y, ...rest] = t.day.label.split(' '), l = t.t === t.d ? [] : clip(c, `“${t.t}”`, w, 48, 700, 3), n = clip(c, `${iga(t.who)} 적은 근거 ${t.of > 1 ? `${t.of}개 가운데 하나` : '하나'}. 첫 답은 ${t.brand}`, w, 40, 600, 3), all = 240 + 74 + (l.length ? l.length * 48 * 1.3 + 30 : 0) + 52 + 62 + n.length * 56;
-    let top = e.y + Math.max(20, (e.h - all) / 2); top = put([y], 200, 900, e.ink, top, 1.2); top = put([`${rest.join(' ')}에 올라온 글`], 52, 700, e.ink, top); if (l.length) top = put(l, 48, 700, e.ink, top + 28);
-    top = put([from(t)], 38, 600, faint, top + 18); c.fillStyle = e.rule; c.fillRect(e.x, top + 28, e.w, 3); put(n, 40, 600, e.ink, top + 58, 1.4); return;
+  if (['old', 'ad', 'own'].includes(t.kind)) { // 올라온 날, 제목에 적힌 글자, 홈페이지 이름을 크게
+    const [y, ...rest] = t.day ? t.day.label.split(' ') : [t.kind === 'ad' ? `[${t.word}]` : rootOf(t.d)], under = t.day ? `${rest.join(' ')}에 올라온 글` : t.kind === 'ad' ? '제목에 이렇게 적힌 글' : `${t.co}의 홈페이지`; let big = 200; font(c, big, 900); big = Math.min(200, Math.floor(200 * w / c.measureText(y).width));
+    const l = t.t === t.d ? [] : clip(c, `“${t.t}”`, w, 48, 700, 3), n = clip(c, `${iga(t.who)} 적은 근거 ${t.of > 1 ? `${t.of}개 가운데 하나` : '하나'}. 첫 답은 ${t.brand}`, w, 40, 600, 3), all = big * 1.2 + 74 + (l.length ? l.length * 48 * 1.3 + 30 : 0) + 52 + 62 + n.length * 56;
+    let top = e.y + Math.max(20, (e.h - all) / 2); top = put([y], big, 900, e.ink, top, 1.2); top = put(clip(c, under, w, 52, 700, 1), 52, 700, e.ink, top); if (l.length) top = put(l, 48, 700, e.ink, top + 28);
+    if (t.kind !== 'own') top = put([from(t)], 38, 600, faint, top + 18); c.fillStyle = e.rule; c.fillRect(e.x, top + 28, e.w, 3); put(n, 40, 600, e.ink, top + 58, 1.4); return;
   }
   if (t.kind !== 'blog') { // 글 하나를 크게
     const l = clip(c, `“${t.t}”`, w, 64, 800, 5), note = t.kind === 'same' ? `근거로 든 AI: ${t.ais.join(', ')}` : `${t.who}의 첫 답: ${t.brand}`, n = clip(c, note, w, 40, 600, 3), all = l.length * 64 * 1.3 + 30 + 52 + 60 + n.length * 40 * 1.4; let y = e.y + Math.max(30, (e.h - all) / 2);
