@@ -1,7 +1,9 @@
 // 찾아 둔 소재 화면: 서버가 매주 골라 둔 소재를 예약한 시간마다 꺼내 놓는다. 사용자는 "제작"만 누른다.
 import { allItems, putItems, removeItems } from './store.js';
 import { usable, splitNames, cardNames } from './pick.js';
-import { topicHtml, lineOf } from './read.js';
+import { topicHtml, nowHtml, lineOf } from './read.js';
+import { NOTICE, tellSlow } from './notice.js';
+import { move, count, sortable, toast, morph } from './motion.js';
 const $ = (id) => document.getElementById(id), KEY = 'cardnews:auto', OLD = 'cardnews:collect', MAX = 30, BATCH = 5, QUEUE = 20;
 // 로컬 AI로 그림을 만든 적이 있는지
 export const made = (w) => !!(w?.blob || w?.pics?.some((p) => p.blob));
@@ -24,8 +26,9 @@ export function nextDue(times, now) {
 }
 // 아직 보여 주지 않은 소재를 앞에서부터 꺼낸다. 새 주가 나오면 답이 바뀌므로 처음부터 다시 시작한다
 export function take(s, pool, week, n = BATCH) {
-  const fresh = s.week === week, seen = fresh ? s.seen : [], got = pool.filter((x) => !seen.includes(x.slug)).slice(0, n).map((x) => x.slug);
-  return { got, state: { week, seen: [...seen, ...got], queue: [...got, ...(fresh ? s.queue : [])].slice(0, QUEUE) } };
+  // 함께 보여 주는 지난주 소재(x.week)는 그때 이미 본 것을 다시 꺼내지 않고, 목록에 있던 것은 새 소재 아래에 남겨 둔다
+  const fresh = s.week === week, old = new Set(pool.filter((x) => x.week && x.week === s.week).map((x) => x.slug)), stay = (l) => (fresh ? l : l.filter((k) => old.has(k))), seen = stay(s.seen), got = pool.filter((x) => !seen.includes(x.slug)).slice(0, n).map((x) => x.slug);
+  return { got, state: { week, seen: [...seen, ...got], queue: [...got, ...stay(s.queue)].slice(0, QUEUE) } };
 }
 const clock = (t) => { const d = new Date(t), days = Math.round((new Date(t).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5); return `${{ '-1': '어제', 0: '오늘', 1: '내일' }[days] || `${d.getMonth() + 1}월 ${d.getDate()}일`} ${d.toTimeString().slice(0, 5)}`; };
 
@@ -37,23 +40,33 @@ export async function startInbox(app) {
 
   // --- 만든 카드 ---
   function show() {
-    $('foldMade').hidden = !items.length; $('madeN').textContent = `${items.length}개`;
-    $('inbox').replaceChildren(...items.map((x) => {
-      const see = node('button', { type: 'button', textContent: '다시 보기' }), del = node('button', { type: 'button', textContent: '지우기' }), li = node('li', {}, node('strong', { textContent: x.work?.title || app.title(x.id) }), node('span', { textContent: `${x.q.topic}, ${clock(x.at)}` }), node('div', { className: 'pick' }, see, del));
-      if (x.id === current) li.setAttribute('aria-current', 'true');
+    $('foldMade').hidden = !items.length; count($('madeN'), items.length, '개');
+    move(() => [...$('inbox').children], (e) => e.dataset.id, () => $('inbox').replaceChildren(...items.map((x) => {
+      const see = node('button', { type: 'button', textContent: '다시 보기' }), del = node('button', { type: 'button', className: 'unfold' }, node('i', { textContent: '✕' }), node('span', { textContent: '지우기' })), li = node('li', {}, node('strong', { textContent: x.work?.title || app.title(x.id) }), node('span', { textContent: `${x.q.topic}, ${clock(x.at)}` }), node('div', { className: 'pick' }, see, del));
+      li.dataset.id = x.id; if (x.id === current) li.setAttribute('aria-current', 'true');
       see.ariaLabel = `${x.q.topic} 다시 보기`; del.ariaLabel = `${x.q.topic} 지우기`;
       see.onclick = () => app.make(x.id, true);
-      del.onclick = async () => { items = items.filter((y) => y !== x); app.drop(x.id); show(); await removeItems([x.id]).catch(() => {}); };
+      // 지운 줄은 그 자리에서 사라지고, 되돌리면 원래 자리로 돌아온다
+      del.onclick = async () => {
+        const i = items.indexOf(x), shown = x.id === current; items = items.filter((y) => y !== x); app.drop(x.id); show();
+        toast(`"${x.q.topic}" 카드를 지웠습니다`, async () => { if (items.includes(x)) return; app.add(x); items = items.toSpliced(i, 0, x); show(); if (shown) app.make(x.id, true); await putItems([x]).catch(() => {}); });
+        await removeItems([x.id]).catch(() => {});
+      };
       return li;
-    }));
+    })));
   }
   const badge = () => { document.title = (fresh.size ? `(${fresh.size}) ` : '') + app.pageTitle(); };
 
   // --- 찾아 둔 소재 ---
   function topics() {
     const ul = $('news').querySelector('ul'); if (!ul || !pool.length) return; const list = read().queue.map((s) => info.get(s)).filter(Boolean);
-    ul.innerHTML = list.map((x) => topicHtml(x, lineOf(x), fresh.has(x.slug))).join(''); // 글은 read.js에서 특수문자를 바꿔 넣는다
-    $('newsN').textContent = `${list.length}개`; $('empty').hidden = !!list.length || !$('foldNews').open; app.marked?.();
+    // 맨 앞 소재는 첫 화면 맨 위에 두고, 나머지를 목록에 놓는다. 글은 read.js에서 특수문자를 바꿔 넣는다
+    move(() => [...$('now').children, ...ul.children], (e) => e.dataset.slug || e.querySelector('[data-slug]')?.dataset.slug, () => {
+      $('now').innerHTML = list.length ? nowHtml(list[0], fresh.has(list[0].slug)) : ''; ul.innerHTML = list.slice(1).map((x) => topicHtml(x, lineOf(x), fresh.has(x.slug))).join('');
+      if (list.length > 2) [...ul.children].forEach((li, i) => li.append(node('button', { type: 'button', className: 'grab', textContent: '⠿', title: '끌어서 순서 바꾸기', ariaLabel: `${list[i + 1].topic} 순서 바꾸기, 위아래 화살표` })));
+    });
+    if (!ul.dataset.sort) { ul.dataset.sort = '1'; sortable(ul, (rows) => { const q = read().queue, order = rows.map((r) => r.querySelector('[data-slug]').dataset.slug); write({ queue: [...q.filter((s) => !order.includes(s)), ...order] }); topics(); }); }
+    count($('newsN'), Math.max(0, list.length - 1), '개'); $('empty').hidden = !!list.length; app.marked?.();
   }
   function deliver(auto) {
     const { got, state } = take(read(), pool, week); write(state); if (auto) for (const s of got) fresh.add(s); topics(); badge(); return got;
@@ -71,37 +84,39 @@ export async function startInbox(app) {
   }
   // tell: 오래 걸릴 때 화면에 알리는 함수
   const ask = async (path, body, fail, tell) => {
-    const t = [[6000, 'GenRank에서 답변을 받고 있습니다. 조금 더 걸립니다.'], [20000, '평소보다 오래 걸리고 있습니다. 1분 안에 끝나지 않으면 멈추고 알려 드립니다.']].map(([ms, m]) => setTimeout(() => tell(m), ms));
+    const stop = tellSlow(tell);
     try {
       const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(60000) }), d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || fail); return d;
-    } catch (e) { throw e.name === 'TimeoutError' ? new Error('1분 동안 답이 오지 않아 멈췄습니다. 잠시 뒤 다시 해 주세요.') : e instanceof TypeError ? new Error('서버에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.') : e; } finally { t.forEach(clearTimeout); }
+    } catch (e) { throw e.name === 'TimeoutError' ? new Error(NOTICE.timeout) : e instanceof TypeError ? new Error(NOTICE.offline) : e; } finally { stop(); }
   };
   // 이름이 나뉜 브랜드가 카드에 나오면 서버에서 정확한 횟수를 받는다
-  async function exact(q, f, tell) { const names = Object.keys(splitNames(q, cardNames(f))); if (names.length) q.merged = (await ask('/api/recount', { slug: q.slug, names }, '언급 횟수를 세지 못했습니다. 잠시 뒤 다시 해 주세요.', tell)).merged; }
+  async function exact(q, f, tell) { const names = Object.keys(splitNames(q, cardNames(f))); if (names.length) q.merged = (await ask('/api/recount', { slug: q.slug, names }, NOTICE.countFail, tell)).merged; }
 
+  // go는 누른 "제작" 버튼. "확인"으로 바뀐 것이 보인 뒤에 카드로 넘어가고, 그동안 답변은 미리 받는다
   // 제작: 답변을 받아 지금 템플릿에 채운다. look이면 보여 주기만 하고 AI 제작은 하지 않는다
-  async function make(h, look) {
+  async function make(h, look, go) {
     if (busy || app.busy()) { note('지금 만드는 카드가 끝나면 다시 눌러 주세요.', true); return false; }
     const gone = () => { fresh.delete(h.slug); write({ queue: read().queue.filter((s) => s !== h.slug) }); topics(); badge(); };
-    if (app.ready(h.slug)) { if (!look) fresh.delete(h.slug); badge(); topics(); note(''); return true; }
-    busy = true; app.wait(`"${h.topic}" 카드를 만드는 중입니다.`);
+    busy = true; const seen = go ? morph(go, '확인', true).then(app.top) : null;
     try {
-      const old = items.find((x) => x.q.slug === h.slug && (!week || x.q.week === week)); if (old) { if (!look) gone(); app.wait(''); note(''); app.make(old.id, look); return true; }
-      const [q] = (await ask('/api/stories', { slugs: [h.slug] }, '답변을 가져오지 못했습니다. 잠시 뒤 다시 해 주세요.', app.wait)).list, can = q && usable(q);
-      if (!can) { gone(); const m = `"${h.topic}"은 이번 주 답변이 모자라 카드로 만들 수 없습니다. 다른 소재를 골라 주세요.`; app.wait(m); note(m, true); return false; }
+      if (app.ready(h.slug, h.week || week, true)) { await seen; app.ready(h.slug, h.week || week); if (!look) gone(); note(''); return true; }
+      app.wait(`"${h.topic}" 카드를 만드는 중입니다.`);
+      const old = items.find((x) => x.q.slug === h.slug && (!week || x.q.week === (h.week || week))); if (old) { await seen; if (!look) gone(); app.wait(''); note(''); app.make(old.id, look); return true; }
+      const [q] = (await ask('/api/stories', { slugs: [h.slug], week: h.week }, NOTICE.answerFail, app.wait)).list, can = q && usable(q);
+      if (!can) { await seen; gone(); const m = NOTICE.noAnswer(h.topic); app.wait(m); note(m, true); return false; }
       await exact(q, can.f, app.wait); const id = `${q.slug}@${q.week}`; if (!items.some((x) => x.id === id)) await keep({ id, at: Date.now(), n: 0, field: h.field, reason: usable(q).reason, q });
-      if (!look) gone(); app.wait(''); note(''); app.make(id, look); return true;
-    } catch (e) { app.wait(e.message); note(e.message, true); return false; } finally { busy = false; }
+      await seen; if (!look) gone(); app.wait(''); note(''); app.make(id, look); return true;
+    } catch (e) { await seen; if (go) morph(go, '제작'); app.wait(e.message); note(e.message, true); return false; } finally { busy = false; }
   }
-  $('news').addEventListener('click', (e) => { const a = e.target.closest('a[data-slug]'), h = a && info.get(a.dataset.slug); if (!h || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; e.preventDefault(); app.top(); make(h); });
-  $('moreTopics').onclick = () => { const got = deliver(false); note(got.length ? `소재 ${got.length}개를 더 가져왔습니다.` : '이번 주 소재를 모두 봤습니다. 새 소재는 일요일에 나옵니다.'); };
+  for (const id of ['now', 'news']) $(id).addEventListener('click', (e) => { const a = e.target.closest('a[data-slug]'), h = a && info.get(a.dataset.slug); if (!h || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; e.preventDefault(); make(h, false, a.querySelector('.go')); });
+  $('moreTopics').onclick = () => { const got = deliver(false); note(got.length ? `소재 ${got.length}개를 더 가져왔습니다.` : NOTICE.noMore); };
 
   // --- 예약 ---
   // 탭을 여러 개 열어도 한 곳에서만 꺼내 놓는다
   const check = () => {
     const run = () => {
       const s = read(), due = lastDue(s.times, Date.now()); if (!due || due <= s.last || !pool.length) return; write({ last: Date.now() }); const got = deliver(true); settings();
-      note(got.length ? `${clock(due)}에 예약한 소재 ${got.length}개가 들어왔습니다.` : '이번 주 소재를 모두 봤습니다. 새 소재는 일요일에 나옵니다.');
+      note(got.length ? `${clock(due)}에 예약한 소재 ${got.length}개가 들어왔습니다.` : NOTICE.noMore);
       if (got.length && document.hidden && window.Notification?.permission === 'granted') { const n = new Notification(`새 소재 ${got.length}개가 들어왔습니다`, { body: got.map((x) => info.get(x).topic).join(', '), tag: 'cardnews' }); n.onclick = () => { window.focus(); n.close(); }; }
     };
     return navigator.locks ? navigator.locks.request('cardnews-collect', { ifAvailable: true }, (l) => l && run()) : run();
@@ -118,11 +133,11 @@ export async function startInbox(app) {
   // 접어 둔 칸은 다음에 열어도 접혀 있다. 만든 카드는 처음에 접어 둔다
   const FOLD = 'cardnews:fold', folds = (() => { try { return JSON.parse(localStorage.getItem(FOLD)) || {}; } catch { return {}; } })();
   for (const [id, first] of [['foldNews', true], ['foldMade', false]]) {
-    const d = $(id); if (!d) continue; d.open = folds[id] ?? first; const fit = () => { if (id === 'foldNews') { $('moreTopics').hidden = !d.open; $('empty').hidden = !d.open || !!$('news').querySelector('li'); } }; fit();
-    d.addEventListener('toggle', () => { fit(); if (folds[id] === d.open) return; folds[id] = d.open; try { localStorage.setItem(FOLD, JSON.stringify(folds)); } catch { /* 저장 못 해도 접힌다 */ } });
+    const d = $(id); if (!d) continue; d.open = folds[id] ?? first; if (id === 'foldNews') d.append($('empty'), $('moreTopics')); // 함께 접히고 펴진다
+    d.addEventListener('toggle', () => { if (folds[id] === d.open) return; folds[id] = d.open; try { localStorage.setItem(FOLD, JSON.stringify(folds)); } catch { /* 저장 못 해도 접힌다 */ } });
   }
 
-  if (!pool.length) { $('moreTopics').disabled = true; note('찾아 둔 소재를 불러오지 못했습니다. 잠시 뒤 새로고침해 주세요.', true); }
+  if (!pool.length) { $('moreTopics').disabled = true; note(NOTICE.poolFail, true); }
   else if (read().week !== week) deliver(false);
   settings(); show(); topics(); badge(); check(); arm(); setInterval(check, 20000); document.addEventListener('visibilitychange', () => document.hidden || check());
 
@@ -131,6 +146,6 @@ export async function startInbox(app) {
     // 소재 주소로 들어왔을 때: 전에 받아 둔 것이 있으면 그대로, 없으면 답변을 받아 카드로 만든다
     open: (h) => make(h, true),
     mark(id) { current = id; [...$('inbox').children].forEach((li, i) => (items[i]?.id === id ? li.setAttribute('aria-current', 'true') : li.removeAttribute('aria-current'))); },
-    async save(id, w) { const x = items.find((y) => y.id === id); if (!x) return; x.work = { title: w.title, sub: w.sub, image: w.image, edits: w.edits, at: w.at, pics: (w.pics || []).map(({ image, src, blob, moreBlobs }) => ({ image, src, blob, moreBlobs })) }; await putItems([x]).catch(() => {}); show(); },
+    async save(id, w) { const x = items.find((y) => y.id === id); if (!x) return; x.work = { title: w.title, sub: w.sub, image: w.image, shots: w.shots, edits: w.edits, at: w.at, pics: (w.pics || []).map(({ image, shots, src, blob, moreBlobs }) => ({ image, shots, src, blob, moreBlobs })) }; await putItems([x]).catch(() => {}); show(); },
   };
 }

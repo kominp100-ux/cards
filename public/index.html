@@ -1,32 +1,36 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#ffffff">
 <base href="/">
 <!--meta--><title>카드뉴스 생성기</title>
 <meta name="description" content="템플릿은 한 번만 만들고, 매주 새 소재를 골라 인스타용 카드뉴스를 채웁니다. 데이터 출처: GenRank.com"><!--/meta-->
 <link rel="icon" href="favicon.svg">
+<link rel="preload" href="fonts/PretendardVariable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<a class="skip" id="skip" href="#cards">카드로 건너뛰기</a>
 <header>
   <h1>카드뉴스 생성기</h1>
   <p class="who">일요일 밤, 올릴 카드뉴스를 아직 못 정했다면</p>
-  <p>소재만 고르면 내 템플릿에 카드 5장이 채워집니다. 인스타 계정을 운영하는 분을 위한 곳입니다.</p>
+  <p>제작을 누르면 인스타 카드 5장이 채워집니다.</p>
 </header>
+
+<section id="now" aria-label="지금 만들 소재"><!--now--><!--/now--></section>
 
 <section id="tplBox" aria-labelledby="h-tpl">
   <div class="hrow"><h2 id="h-tpl">내 템플릿</h2><button id="tplCopy">디자인 고치기</button></div>
   <div id="templates" role="radiogroup" aria-labelledby="h-tpl"></div>
-  <label class="file" id="photoBtn" for="tplPhoto">내 배경으로 만들기<input type="file" id="tplPhoto" accept="image/png,image/jpeg,image/webp" multiple></label>
-  <p id="photoNote" class="soft" role="status">글자를 뺀 배경 그림을 1장이나 5장 올리세요.</p>
+  <label class="file" id="photoBtn" for="tplPhoto"><span>내 배경으로 만들기 <small>글자 뺀 그림 1장이나 5장</small></span><input type="file" id="tplPhoto" accept="image/png,image/jpeg,image/webp" multiple></label>
+  <p id="photoNote" class="soft" role="status"></p>
   <div class="row" id="tplMine" hidden><button id="tplEdit">편집</button><button id="tplExport">파일로 저장</button><button id="tplDelete">삭제</button></div>
   <details id="tplMore"><summary>빈 템플릿, 색, 계정 이름</summary>
     <p class="soft">칸을 끌어 내 디자인으로 만들 수 있습니다. 한 번만 만들어 두면, 소재를 바꿔도 디자인은 그대로이고 내용만 새로 채워집니다.</p>
     <div class="row"><button id="tplBlank">빈 템플릿 만들기</button></div>
     <div class="row">
       <label for="accent">강조색 <input type="color" id="accent"></label>
-      <label for="account" class="grow">계정 이름 <input type="text" id="account" placeholder="@my_account" maxlength="24" autocomplete="off"></label>
+      <label for="account" class="grow">계정 이름 <input type="text" id="account" placeholder="@my_account" maxlength="24" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
     </div>
     <label class="link" for="tplImport">템플릿 파일 불러오기<input type="file" id="tplImport" accept=".json,application/json"></label>
   </details>
@@ -98,7 +102,10 @@
     <label for="title">표지 제목 <textarea id="title" rows="2" maxlength="60"></textarea></label>
     <label for="sub">보조 문장 <input type="text" id="sub" maxlength="70" autocomplete="off"></label>
     <details id="lines"><summary>장별 제목과 요점 고치기</summary><div id="linesBox"></div></details>
-    <label for="scene" id="scenebox" hidden>그림 설명 (영어) <textarea id="scene" rows="2" maxlength="300"></textarea></label>
+    <div id="scenebox" hidden>
+      <label for="scene"><span id="sceneNo"></span>그림 설명 (영어) <textarea id="scene" rows="2" maxlength="300"></textarea></label>
+      <details id="shotBox"><summary>다른 장의 그림 설명 고치기</summary><div id="shots"></div></details>
+    </div>
   </section>
 </div>
 

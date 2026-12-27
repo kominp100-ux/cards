@@ -2,7 +2,7 @@
 // 무료 서버는 한 번에 10ms만 계산할 수 있어서 일을 잘게 나눴다. 요청마다 새로 만들어 쓴다.
 // store: get(k), put(k, 값, 주), many(ks) -> Map(k -> { w: 주, v: 글자 }), add(k, n) -> 더한 값
 import { client, shape, merge } from './genrank.mjs';
-import { mix } from '../public/js/trace.js';
+import { mix, topicsOf } from '../public/js/trace.js';
 
 // 의료, 건강식품, 금융, 법률은 광고 규정이 까다로워 넣지 않는다
 export const FIELDS = {
@@ -25,6 +25,15 @@ export const topicOf = (text) => {
   return t.length >= 2 && t.length <= 22 ? t : null;
 };
 
+// 새 주 소재가 이만큼 찰 때까지 지난주 소재를 함께 보여 준다. 일요일에는 GenRank 한도가 적어 몇 개밖에 못 찾는다
+const FULL = 60;
+export async function newsOf(store) {
+  const rows = await store.many(['changes', 'changes-prev']), v = (k) => (rows.has(k) ? JSON.parse(rows.get(k).v) : null), ch = v('changes'), prev = v('changes-prev');
+  if (!ch || !prev || prev.week >= ch.week || mix(ch).length + (ch.odd?.length || 0) >= FULL) return ch;
+  // 그때 받아 둔 답변이 남아 있는 것만 준다. 새로 받으면 이번 주 답변이라 제목과 내용이 어긋난다
+  const kept = await store.weeks([...new Set([...prev.list, ...(prev.traces || []), ...(prev.odd || [])].map((x) => 'q-' + x.slug))]), ok = (l) => (l || []).filter((x) => kept.get('q-' + x.slug) === prev.week);
+  return { ...ch, prev: { ...prev, list: ok(prev.list), traces: ok(prev.traces), odd: ok(prev.odd) } };
+}
 export class Collector {
   constructor({ key, store, who = 'me', now = Date.now }) { Object.assign(this, { store, who, now }); this.api = client(key, (n) => this.spend(n)); }
   async spend(n) {
@@ -62,14 +71,18 @@ export class Collector {
   async everything() { const m = new Map(); for (const l of Object.values(await this.indexes(Object.keys(FIELDS)))) for (const q of l) if (!m.has(q.slug)) m.set(q.slug, q); return m; }
   // 1. 서버가 매주 골라 둔 소재: 답이 바뀐 것을 먼저, 그다음 답이 갈린 것(한 AI만 다르게 답한 것 포함)
   async pool() {
-    const rows = await this.store.many(['changes', 'list']), v = (k) => (rows.has(k) ? JSON.parse(rows.get(k).v) : null), ch = v('changes'), list = v('list') || [], week = ch?.week || list[0]?.week || '', a = mix(ch).map(({ slug, topic, field, kind, ai, from, to, line }) => ({ slug, topic, field, kind, ai, from, to, line })), used = new Set(a.map((x) => x.slug)), out = [...a];
-    for (const { slug, topic, field, title } of [...list.filter((x) => x.week === week), ...(ch?.odd || [])]) if (!used.has(slug)) { used.add(slug); out.push({ slug, topic, field, title }); }
-    return { week, list: out };
+    const ch = await newsOf(this.store), list = (await this.store.get('list')) || [], week = ch?.week || list[0]?.week || '', prev = ch?.prev?.week, used = new Set(), out = [], put = (l, w) => { for (const { slug, topic, field, kind, ai, from, to, line, title } of l) if (!used.has(slug)) { used.add(slug); out.push({ slug, topic, field, kind, ai, from, to, line, title: kind ? undefined : title, week: w }); } };
+    if (prev) for (const x of topicsOf(ch)) put([x], x.week); else put(mix(ch));
+    put([...list.filter((x) => x.week === week), ...(ch?.odd || [])]);
+    if (!prev) return { week, list: out };
+    const rest = list.filter((x) => x.week === prev && !used.has(x.slug)), kept = await this.store.weeks(rest.map((x) => 'q-' + x.slug)); put([...rest.filter((x) => kept.get('q-' + x.slug) === prev), ...ch.prev.odd], prev);
+    return { week, prev, list: out };
   }
   // 2. 질문의 답변을 준다. 이번 주에 받은 적이 있으면 저장해 둔 글자를 그대로 보낸다(계산 절약).
-  async stories(slugs) {
+  // want: 지난주 소재를 만들 때의 기준 주. 저장해 둔 것만 준다
+  async stories(slugs, want) {
     const week = await this.week(), rows = await this.store.many(slugs.map((s) => 'q-' + s)), out = [], miss = [];
-    for (const s of slugs) { const r = rows.get('q-' + s); if (r?.w === week) out.push(r.v); else miss.push(s); }
+    for (const s of slugs) { const r = rows.get('q-' + s); if (r && (r.w === week || r.w === want)) out.push(r.v); else miss.push(s); }
     if (miss.length) {
       const known = await this.everything(), need = miss.map((s) => known.get(s)).filter(Boolean); // 목록에 있는 질문만 받는다
       if (need.length) for (const x of (await this.api(`/questions/results?language=ko&slugs=${need.map((q) => q.slug)}`, need.length)).results) {

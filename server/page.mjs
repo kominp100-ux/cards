@@ -1,9 +1,10 @@
 // 첫 HTML에 카드 내용을 글자로 넣고, 소재마다 주소(/q/소재)를 만든다. 검색엔진과 화면 낭독기는 캔버스 그림을 읽지 못한다.
 import { usable, splitNames, cardNames } from '../public/js/pick.js';
 import { baseCopy } from '../public/js/copy.js';
-import { NEWS, hook, esc, readHtml, newsHtml, questionHtml, sourceHtml, pageTitle } from '../public/js/read.js';
+import { NEWS, hook, esc, readHtml, newsHtml, topNow, questionHtml, sourceHtml, pageTitle } from '../public/js/read.js';
 import { changeTitle, attach } from '../public/js/change.js';
-import { Collector } from './collector.mjs';
+import { topicsOf } from '../public/js/trace.js';
+import { Collector, newsOf } from './collector.mjs';
 export const HOME = 'restaurant-brands-best-general';
 const HEAD = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'DENY' };
 
@@ -21,8 +22,8 @@ export async function sitemap(origin, store) {
 }
 export async function page(url, store, html, key) {
   const slug = url.pathname === '/' ? HOME : url.pathname.match(/^\/q\/([\w-]{1,120})\/?$/)?.[1], origin = url.origin, home = url.pathname === '/';
-  const rows = await store.many(['p-' + slug, 'q-' + slug, 'list', 'changes']), row = (k) => rows.get(k), json = (k) => (row(k) ? JSON.parse(row(k).v) : null);
-  let p = slug ? json('p-' + slug) : null, known = null; const list = json('list') || [], ch = json('changes');
+  const rows = await store.many(['p-' + slug, 'q-' + slug, 'list']), row = (k) => rows.get(k), json = (k) => (row(k) ? JSON.parse(row(k).v) : null);
+  let p = slug ? json('p-' + slug) : null, known = null; const list = json('list') || [], ch = await newsOf(store);
   if (slug && (!p || row('q-' + slug)?.w > p.f.week)) {
     // 누군가 연 적이 있으면 저장된 답변으로 만들고, 새 주 답변이 있으면 바꾼다. 없으면 GenRank를 부르지 않고 브라우저가 받게 둔다(검색 로봇이 한도를 다 쓰지 않도록)
     const q = json('q-' + slug), fresh = q && digest(q, { pic: p?.pic || null, field: p?.field }); if (fresh) { p = fresh; await store.put('p-' + slug, p, q.week); }
@@ -43,9 +44,9 @@ ${topic || home ? `<link rel="canonical" href="${esc(addr)}">` : ''}${p || home 
 <meta property="og:image" content="${esc(image)}"><meta property="og:image:width" content="${size[0]}"><meta property="og:image:height" content="${size[1]}"><meta name="twitter:card" content="summary_large_image">`);
   if (!home) html = html.replace('<body>', `<body data-slug="${esc(topic ? slug : '')}" data-topic="${esc(topic || '')}" data-text="${esc(p?.f.question || known?.text || '')}" data-field="${esc(p?.field || known?.field || '')}">`);
   if (p) { html = swap(html, 'question', questionHtml(p.f)); html = swap(html, 'source', sourceHtml(p.f)); html = swap(html, 'read', readHtml(p.f, p.title, p.exact)); }
-  html = swap(html, 'news', newsHtml(ch));
+  html = swap(html, 'news', newsHtml(ch)); html = swap(html, 'now', topNow(ch));
   // 첫 화면에 다 못 실은 바뀐 답을 먼저, 그다음 답이 갈린 소재
-  const all = ch?.list || [], more = all.slice(NEWS, NEWS + 6).map((x) => ({ slug: x.slug, topic: x.topic, title: changeTitle(x), reason: x.kind === 'lead' ? '가장 많이 꼽힌 이름이 바뀜' : `${x.ai}의 답이 바뀜` })), used = new Set(all.slice(0, NEWS + 6).map((x) => x.slug));
+  const all = topicsOf(ch), more = all.slice(NEWS, NEWS + 6).map((x) => ({ slug: x.slug, topic: x.topic, title: x.line || changeTitle(x) })), used = new Set(all.slice(0, NEWS + 6).map((x) => x.slug));
   html = swap(html, 'week', weekHtml([...more, ...list.filter((x) => !used.has(x.slug) && (!ch || x.week === ch.week || !more.length))], slug));
   return new Response(html, { status: topic || home ? 200 : 404, headers: HEAD });
 }

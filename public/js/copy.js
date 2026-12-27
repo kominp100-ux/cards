@@ -1,6 +1,6 @@
 // 문구: 로컬 AI에게 줄 주문서, 결과 검사, AI가 없을 때 쓰는 기본 문장
 import { changeTitle, changeSub } from './change.js';
-import { traceTitle, traceSub, traceLine, NOTE } from './trace.js';
+import { traceTitle, traceSub, traceLine, noteOf } from './trace.js';
 export function baseCopy(f) {
   if (f.trace) return { title: traceTitle(f.trace, f.topic), sub: traceSub(f.trace, f.topic), image: f.thing?.[0] || '' };
   if (f.change) return { title: changeTitle(f.change), sub: changeSub(f.change), image: f.thing?.[0] || '' };
@@ -85,30 +85,9 @@ function check(raw, f) {
   return { title, sub };
 }
 
-const BACK = ['deep green', 'tomato red', 'cobalt blue', 'warm yellow', 'soft pink', 'teal'];
-// 두 번째 그림부터는 같은 소재를 다른 거리와 각도로 찍은 것처럼 그린다
-const VIEW = { 1: '', 2: 'Extreme close-up showing the texture and details. ', 3: 'Seen from directly above, neat arrangement. ', 4: 'Wide view, smaller in the frame, with plenty of room around it. ' };
-export const imagePrompt = (s, look, pic = 1) => look === 'real' ? `${s}. ${VIEW[pic]}Editorial lifestyle photograph in a real cozy room, warm natural window light, shallow depth of field, softly blurred background with plants and wooden furniture, the subject is centred slightly below the middle, realistic detail, plain unbranded objects, no packaging, no text, no letters, no logo, no people` : `${s}. ${VIEW[pic]} Bold studio photograph for a magazine cover, the subject is large and centred slightly below the middle, solid ${BACK[[...s].reduce((a, c) => a + c.charCodeAt(0), 0) % BACK.length]} backdrop filling the whole frame, hard side light, crisp shadow, plain unbranded objects, no packaging, no text, no letters, no logo, no people`;
-
 export function caption(f, title, week, hasImage) {
   const list = f.firsts.map((x) => `· ${x.ai}: ${x.brands.join(', ')}`).join('\n');
   const tag = (s) => '#' + s.replace(/[^0-9A-Za-z가-힣]/g, '');
-  if (f.trace) { const t = f.trace; return `${title.replace(/\n/g, ' ')}\n\n"${f.question}"라고 AI ${f.M}곳에 묻고, 답에 적힌 근거를 따라가 봤습니다.\n${traceLine(t)}.${t.kind === 'same' ? `\n· 글 제목: ${t.t}\n· 근거로 든 AI: ${t.ais.join(', ')}` : ''}\n\nAI ${f.M}곳이 적은 근거 ${t.total}개\n${t.kinds.slice(0, 5).map((k) => `· ${k.name} ${k.n}개`).join('\n')}\n\n${NOTE}\n\n출처: GenRank.com (${week})${hasImage ? '\n그림은 AI로 만들었습니다.' : ''}\n\n${[f.topic, 'AI추천', 'AI', '카드뉴스', 'GenRank'].map(tag).join(' ')}`; }
+  if (f.trace) { const t = f.trace; return `${title.replace(/\n/g, ' ')}\n\n"${f.question}"라고 AI ${f.M}곳에 묻고, 답에 적힌 근거를 따라가 봤습니다.\n${traceLine(t)}.${t.kind === 'same' ? `\n· 글 제목: ${t.t}\n· 근거로 든 AI: ${t.ais.join(', ')}` : t.kind === 'old' ? `\n· 올라온 곳: ${t.d}${t.t === t.d ? '' : `\n· 글 제목: ${t.t}`}` : ''}\n\nAI ${f.M}곳이 적은 근거 ${t.total}개\n${t.kinds.slice(0, 5).map((k) => `· ${k.name} ${k.n}개`).join('\n')}\n\n${noteOf(t)}\n\n출처: GenRank.com (${week})${hasImage ? '\n그림은 AI로 만들었습니다.' : ''}\n\n${[f.topic, 'AI추천', 'AI', '카드뉴스', 'GenRank'].map(tag).join(' ')}`; }
   return `${title}\n\n"${f.question}"라고 AI ${f.M}곳에 물었습니다. 각 AI가 가장 먼저 꼽은 답입니다.\n\n${list}\n\n최근 4주 답변 ${f.total}개에서 가장 자주 나온 이름은 ${f.most.join(', ')}(${f.most.length > 1 ? '각 ' : ''}${f.top[0].n}번)입니다.\n\n출처: GenRank.com (${week})${hasImage ? '\n그림은 AI로 만들었습니다.' : ''}\n\n${[f.topic, f.leader, 'AI', '카드뉴스', 'GenRank'].map(tag).join(' ')}`;
-}
-
-// 표지 그림에 놓을 것을 정한다. 자동으로 모은 소재는 정해 둔 장면이 없어 로컬 AI에게 묻는다.
-export const SCENE_SYSTEM = 'You are an art director. Answer in English with one JSON object only.';
-export const scenePrompt = (f) => `For each Korean topic, write one simple photo scene with a single everyday subject. Food must be cooked and ready to eat. No brand names, no text, no people.
-
-Topic: 치킨 -> {"scene":"crispy golden fried chicken pieces piled on a white plate"}
-Topic: 숙박 예약 앱 -> {"scene":"a neatly made hotel bed with white pillows and a small suitcase beside it"}
-Topic: 지성 피부 선크림 -> {"scene":"an unlabelled white sunscreen tube with a swirl of white cream"}
-Topic: 떡볶이 -> {"scene":"glossy chewy rice cakes in thick spicy red sauce in a shallow white bowl"}
-Topic: ${f.topic} ->`;
-export function parseScene(raw, f) {
-  let s = ''; try { s = String(JSON.parse(raw.match(/\{[^}]*\}/)[0]).scene || ''); } catch { /* 아래 기본값 */ }
-  for (const n of f.names) if (/^[\x20-\x7e]{2,}$/.test(n)) s = s.replace(new RegExp('\\b' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'gi'), '');
-  s = s.replace(/\s+/g, ' ').trim();
-  return /^[\x20-\x7e]{12,200}$/.test(s) && s.split(' ').length > 2 ? s : 'a folded paper ballot next to a round red ink stamp';
 }

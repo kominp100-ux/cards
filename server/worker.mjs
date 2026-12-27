@@ -11,6 +11,7 @@ const d1 = (db) => ({
   get: (k) => db.prepare('SELECT v FROM kv WHERE k = ?').bind(k).first('v').then((v) => (v ? JSON.parse(v) : null)),
   put: (k, v, w = '') => db.prepare('INSERT INTO kv (k, v, w) VALUES (?1, ?2, ?3) ON CONFLICT (k) DO UPDATE SET v = ?2, w = ?3').bind(k, JSON.stringify(v), w).run(),
   many: async (ks) => new Map((await db.prepare(`SELECT k, v, w FROM kv WHERE k IN (${ks.map(() => '?')})`).bind(...ks).all()).results.map((r) => [r.k, r])),
+  weeks: async (ks) => { const out = new Map(); for (let i = 0; i < ks.length; i += 90) { const l = ks.slice(i, i + 90); for (const r of (await db.prepare(`SELECT k, w FROM kv WHERE k IN (${l.map(() => '?')})`).bind(...l).all()).results) out.set(r.k, r.w); } return out; }, // 기준 주만 읽는다
   add: (k, n) => db.prepare('INSERT INTO counts (k, n) VALUES (?1, ?2) ON CONFLICT (k) DO UPDATE SET n = n + ?2 RETURNING n').bind(k, n).first('n'),
 });
 export default {

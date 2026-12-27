@@ -48,7 +48,7 @@ export function computeFacts(q) {
   for (const a of q.answers) if (ids.has(a.model)) for (const d of uniq(a.domains)) domains[d] = (domains[d] || 0) + 1;
 
   // 이 답들의 근거에서 나온 이야기. 찾아 둔 소재로 골랐을 때만 카드에 쓴다(change.js의 attach)
-  const at = (ai) => firsts.find((f) => f.ai === ai), clue = q.answers.some((a) => a.cites) ? traceOf(firsts.map((x) => ({ ai: x.ai, brands: x.brands, cites: q.answers.find((a) => a.model === x.model).cites }))) : null;
+  const at = (ai) => firsts.find((f) => f.ai === ai), clue = q.answers.some((a) => a.cites) ? traceOf(firsts.map((x) => ({ ai: x.ai, brands: x.brands, cites: q.answers.find((a) => a.model === x.model).cites })), q.week) : null;
   if (clue) clue.quote = pickQuote(q, [at(clue.who)], at(clue.who).brands[0]) || firstLine(q, at(clue.who));
   return {
     clue, slug: q.slug, question: q.text, topic: q.topic, thing: q.thing, week: q.week, M, firsts, leader, leaderVotes, others, kind,
@@ -64,7 +64,7 @@ function pickQuote(q, firsts, leader, loose) {
   const order = [...firsts.filter((f) => f.brands.includes(leader)), ...firsts];
   for (const f of order) {
     const raw = q.answers.find((a) => a.model === f.model).text;
-    const lines = raw.split(/\n+/).map((l) => l.replace(/\[([^\]]+)\]\(https?:[^)]*\)/g, '$1').replace(/\[\d+\]/g, '').replace(/\*\*|__|`/g, '').replace(/^[#>\s]*(?:[-*•]|\d+[.)])?\s*/, '').trim());
+    const lines = raw.split(/\n+/).map((l) => l.replace(/\[([^\]]+)\]\(https?:[^)]*\)/g, '$1').replace(/\[\d+(?:\s*,\s*\d+)*\]/g, '').replace(/\*\*|__|`/g, '').replace(/^[#>\s]*(?:[-*•]|\d+[.)])?\s*/, '').trim());
     // 다른 브랜드를 설명하는 문장이 뽑히지 않게, 문장 앞쪽에 이 AI의 1순위가 나와야 한다.
     const hit = lines.find((l) => l.length > (loose ? 20 : 35) && l.length < 400 && !l.includes('|') && !/https?:/.test(l) && f.brands.some((b) => { const i = l.indexOf(b); return i >= 0 && (loose || i < 20); }));
     if (hit) return { ai: f.ai, text: hit.length > 170 ? hit.slice(0, 168).replace(/\s+\S*$/, '') + '…' : hit };
@@ -75,7 +75,7 @@ function pickQuote(q, firsts, leader, loose) {
 
 // 1순위 이름이 든 문장이 없으면 그 AI의 답에서 첫 문장을 쓴다
 function firstLine(q, f) {
-  const l = q.answers.find((a) => a.model === f.model).text.split(/\n+/).map((s) => s.replace(/\[([^\]]+)\]\(https?:[^)]*\)/g, '$1').replace(/\[\d+\]/g, '').replace(/\*\*|__|`/g, '').replace(/^[#>\s]*(?:[-*•]|\d+[.)])?\s*/, '').trim()).find((s) => s.length > 20 && !s.includes('|') && !/https?:/.test(s));
+  const l = q.answers.find((a) => a.model === f.model).text.split(/\n+/).map((s) => s.replace(/\[([^\]]+)\]\(https?:[^)]*\)/g, '$1').replace(/\[\d+(?:\s*,\s*\d+)*\]/g, '').replace(/\*\*|__|`/g, '').replace(/^[#>\s]*(?:[-*•]|\d+[.)])?\s*/, '').trim()).find((s) => s.length > 20 && !s.includes('|') && !/https?:/.test(s));
   return l ? { ai: f.ai, text: l.length > 170 ? l.slice(0, 168).replace(/\s+\S*$/, '') + '…' : l } : null;
 }
 

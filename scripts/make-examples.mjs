@@ -1,7 +1,7 @@
 // 켜져 있는 로컬 AI로 예시(문구 + 그림)를 실제로 만든다. 사이트와 같은 코드를 쓴다.
 // 사용: node scripts/make-examples.mjs copy|image [질문 slug ...]   (copy를 먼저)
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
-import { computeFacts } from '../public/js/facts.js'; import { LocalAI } from '../public/js/comfy.js'; import { baseCopy, parseCopy, promptFor, SYSTEM, imagePrompt } from '../public/js/copy.js';
+import { computeFacts } from '../public/js/facts.js'; import { LocalAI } from '../public/js/comfy.js'; import { baseCopy, parseCopy, promptFor, SYSTEM } from '../public/js/copy.js'; import { imagePrompt } from '../public/js/scene.js';
 mkdirSync(new URL('../.local/examples/', import.meta.url), { recursive: true });
 const at = (p) => new URL('../public/' + p, import.meta.url), qs = JSON.parse(readFileSync(at('data/questions.json'), 'utf8')), file = at('examples/examples.json');
 const [what, ...only] = process.argv.slice(2);

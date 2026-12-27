@@ -52,7 +52,7 @@ export class LocalAI {
     const o = await this.run({
       1: { class_type: 'CLIPLoader', inputs: { clip_name: this.m.text, type: this.m.text.startsWith('qwen') ? 'lumina2' : 'stable_diffusion', device: 'default' } },
       2: { class_type: 'PrimitiveStringMultiline', inputs: { value: system } },
-      3: { class_type: 'TextGenerateV2', inputs: { clip: ['1', 0], prompt, system_prompt: ['2', 0], max_length: 120, thinking: false, use_default_template: true, mtp: 'off', sampling_mode: 'on', 'sampling_mode.temperature': 0.6, 'sampling_mode.top_k': 40, 'sampling_mode.top_p': 0.92, 'sampling_mode.min_p': 0.05, 'sampling_mode.repetition_penalty': 1.05, 'sampling_mode.presence_penalty': 0, 'sampling_mode.seed': Math.floor(Math.random() * 1e12) } },
+      3: { class_type: 'TextGenerateV2', inputs: { clip: ['1', 0], prompt, system_prompt: ['2', 0], max_length: 220, thinking: false, use_default_template: true, mtp: 'off', sampling_mode: 'on', 'sampling_mode.temperature': 0.6, 'sampling_mode.top_k': 40, 'sampling_mode.top_p': 0.92, 'sampling_mode.min_p': 0.05, 'sampling_mode.repetition_penalty': 1.05, 'sampling_mode.presence_penalty': 0, 'sampling_mode.seed': Math.floor(Math.random() * 1e12) } },
       4: { class_type: 'PreviewAny', inputs: { source: ['3', 0] } },
     }, onTick);
     return o[4].text[0];

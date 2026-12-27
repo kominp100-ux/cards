@@ -2,19 +2,23 @@
 import { renderPage, loadBg, W, H } from './render.js';
 import { SAY, sayOf } from './story.js';
 import { SLOTS, newSlot, newPage, copyPage, slotName, isSource, inkSet } from './templates.js';
+import { grow, move, enter, glide, sortRow, toast, hush } from './motion.js';
 const $ = (id) => document.getElementById(id), box = $('editor');
-let T, pg, sel, data, undo, first, finish, raf;
+let T, pg, sel, data, undo, first, finish, raf, back, shown;
+let keys = new WeakMap(), nth = 0; const keyOf = (p) => keys.get(p) ?? (keys.set(p, `p${++nth}`), keys.get(p)); // 장마다 이름을 붙여 두면 순서가 바뀌어도 같은 장이 움직인다
 const page = () => T.pages[pg], el = () => page().els.find((e) => e.id === sel);
 const real = (c) => (c === '$a' ? T.accent : c), hex = (c) => { c = real(c) || ''; if (/^#/.test(c)) return c.slice(0, 7); const m = c.match(/\d+/g); return m ? '#' + m.slice(0, 3).map((n) => (+n).toString(16).padStart(2, '0')).join('') : '#000000'; };
-const snap = () => { undo.push(JSON.stringify([T, pg])); if (undo.length > 40) undo.shift(); $('edUndo').disabled = false; };
+const snap = () => { hush(); undo.push({ s: JSON.stringify([T, pg]), k: T.pages.map(keyOf) }); if (undo.length > 40) undo.shift(); $('edUndo').disabled = false; };
 const node = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 
 export function openEditor(tpl, getData) {
-  T = structuredClone(tpl); pg = 0; sel = null; data = getData; undo = []; first = JSON.stringify(T);
-  $('edName').value = T.name; $('edUndo').disabled = true; box.showModal(); full();
+  T = structuredClone(tpl); pg = 0; sel = null; data = getData; undo = []; shown = null; first = JSON.stringify(T);
+  $('edName').value = T.name; $('edUndo').disabled = true; const from = document.activeElement?.closest('button,label'); box.showModal(); full(); back = grow(box, from); // 누른 버튼 자리에서 커진다
+  addEventListener('beforeunload', stay);
   return new Promise((r) => (finish = r));
 }
-const close = (v) => { const f = finish; finish = null; box.close(); f?.(v); };
+const stay = (e) => { if (JSON.stringify({ ...T, name: $('edName').value.trim() || T.name }) !== first) e.preventDefault(); }; // 저장하지 않고 창을 닫으려 하면 브라우저가 한 번 묻는다
+const close = (v) => { if (!finish) return; removeEventListener('beforeunload', stay); const f = finish; finish = null; hush(); f(v); back(() => box.close()); };
 const tryClose = () => { T.name = $('edName').value.trim() || T.name; if (JSON.stringify(T) === first || confirm('저장하지 않고 나갈까요? 바꾼 내용이 사라집니다.')) close(null); };
 
 function paint() { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (!finish) return; renderPage($('edCanvas'), T, T.accent, pg, data()); const c = $('edPages').children[pg]?.querySelector('canvas'); if (c) renderPage(c, T, T.accent, pg, data(), .12); }); }
@@ -26,7 +30,9 @@ function overlay() {
   }));
 }
 function full() {
-  $('edPages').replaceChildren(...T.pages.map((p, i) => { const c = node('canvas'), b = node('button', { type: 'button', ariaLabel: `${i + 1}장 편집` }, c, `${i + 1}`); if (i === pg) b.setAttribute('aria-current', 'true'); b.onclick = () => { pg = i; sel = null; full(); }; renderPage(c, T, T.accent, i, data(), .12); return b; }));
+  const key = keyOf(page()), was = shown, ring = $('edPages').querySelector('[aria-current]')?.getBoundingClientRect(); shown = { key, pg };
+  move(() => (was ? [...$('edPages').children] : []), (b) => b.dataset.k, () => $('edPages').replaceChildren(...T.pages.map((p, i) => { const c = node('canvas'), b = node('button', { type: 'button', ariaLabel: `${i + 1}장 편집` }, c, `${i + 1}`); b.dataset.k = keyOf(p); if (i === pg) b.setAttribute('aria-current', 'true'); b.onclick = () => { pg = i; sel = null; full(); }; renderPage(c, T, T.accent, i, data(), .12); return b; })));
+  if (was && was.key !== key) { enter($('edStage'), pg < was.pg ? -1 : 1); glide($('edPages').querySelector('[aria-current]'), ring); } // 다음 장은 오른쪽에서, 앞 장은 왼쪽에서
   $('edSay').value = page().say || ''; $('edSay').options[0].textContent = `자동 (${SAY[sayOf(T.pages, pg)]})`; $('edBg').value = hex(page().bg); $('edImgOff').disabled = !page().bgImg; $('pgDel').disabled = T.pages.length < 2; $('pgAdd').disabled = $('pgCopy').disabled = T.pages.length >= 10; $('pgLeft').disabled = !pg; $('pgRight').disabled = pg === T.pages.length - 1;
   overlay(); props(); paint();
 }
@@ -41,7 +47,7 @@ function props() {
   const field = (k, text, input) => { input.id = id(k); input.addEventListener('change', () => (fresh = true)); const l = node('label', {}, text + ' ', input); l.htmlFor = input.id; return l; };
   const color = (k, text, get, set) => { const i = node('input', { type: 'color', value: hex(get()) }); i.oninput = () => change(() => set(i.value.toUpperCase())); return field(k, text, i); };
   const range = (k, text, min, max, step, get, set) => { const i = node('input', { type: 'range', min, max, step, value: get() }); i.oninput = () => change(() => set(+i.value)); return field(k, text, i); };
-  const choose = (name, opts, get, set) => { const g = node('div', { className: 'pick', role: 'group', ariaLabel: name }); for (const [v, t] of opts) { const b = node('button', { type: 'button', textContent: t }); b.setAttribute('aria-pressed', get() === v); b.onclick = () => { snap(); set(v); paint(); props(); }; g.append(b); } return g; };
+  const choose = (name, opts, get, set) => { const g = node('div', { className: 'pick', role: 'group', ariaLabel: name }); for (const [v, t] of opts) { const b = node('button', { type: 'button', textContent: t }); b.setAttribute('aria-pressed', get() === v); b.onclick = () => { const r = g.querySelector('[aria-pressed=true]')?.getBoundingClientRect(); snap(); set(v); paint(); props(); glide([...P.querySelectorAll('.pick')].find((x) => x.ariaLabel === name)?.querySelector('[aria-pressed=true]'), r); }; g.append(b); } return g; };
   if (e.t === 'text') {
     if (slotName(e) === '직접 쓰는 글') { const a = node('textarea', { rows: 2, maxLength: 200, value: e.str }); a.oninput = () => change(() => { e.str = a.value.replace(/GenRank\.com/gi, 'GenRank'); }); P.append(field('str', '내용', a)); }
     P.append(range('size', '글자 크기', 22, 180, 2, () => e.size, (v) => (e.size = v)),
@@ -64,7 +70,7 @@ function props() {
   if (!isSource(e)) row.append(act('칸 삭제', remove));
   P.append(row); if (isSource(e)) P.append(node('p', { textContent: '출처는 지울 수 없습니다. 위치와 색은 바꿀 수 있습니다.' }));
 }
-function remove() { const e = el(); if (!e || isSource(e)) return; page().els = page().els.filter((x) => x !== e); sel = null; }
+function remove() { const e = el(); if (!e || isSource(e)) return; page().els = page().els.filter((x) => x !== e); sel = null; toast(`${slotName(e)} 칸을 지웠습니다`, () => $('edUndo').click()); }
 
 // --- 끌어서 옮기기, 크기 바꾸기 ---
 const fit = (e) => { e.w = Math.min(Math.max(e.w, 40), W); e.h = Math.min(Math.max(e.h, 10), H); e.x = Math.min(Math.max(e.x, 0), W - e.w); e.y = Math.min(Math.max(e.y, 0), H - e.h); };
@@ -101,9 +107,10 @@ $('edImg').onchange = async (ev) => {
 const act = (id, fn) => { $(id).onclick = () => { snap(); fn(); full(); }; };
 act('edImgOff', () => (page().bgImg = null)); act('edBgAll', () => { for (const p of T.pages) { p.bg = page().bg; p.bgImg = page().bgImg; } });
 act('pgAdd', () => { T.pages.splice(pg + 1, 0, { ...newPage(hex(page().bg)), bgImg: page().bgImg }); pg++; sel = null; }); act('pgCopy', () => { T.pages.splice(pg + 1, 0, copyPage(page())); pg++; sel = null; });
-act('pgDel', () => { T.pages.splice(pg, 1); pg = Math.min(pg, T.pages.length - 1); sel = null; });
+act('pgDel', () => { toast(`${pg + 1}장을 지웠습니다`, () => $('edUndo').click()); T.pages.splice(pg, 1); pg = Math.min(pg, T.pages.length - 1); sel = null; });
 const swap = (d) => { [T.pages[pg], T.pages[pg + d]] = [T.pages[pg + d], T.pages[pg]]; pg += d; }; act('pgLeft', () => swap(-1)); act('pgRight', () => swap(1));
-$('edUndo').onclick = async () => { const s = undo.pop(); if (!s) return; [T, pg] = JSON.parse(s); sel = null; $('edUndo').disabled = !undo.length; await Promise.all(T.pages.map((p) => p.bgImg && loadBg(p.bgImg))); full(); };
+sortRow($('edPages'), (i, to) => { if (i !== to) { snap(); T.pages.splice(to, 0, ...T.pages.splice(i, 1)); } if (i !== to || pg !== i) sel = null; pg = to; full(); });
+$('edUndo').onclick = async () => { const u = undo.pop(); if (!u) return; hush(); [T, pg] = JSON.parse(u.s); T.pages.forEach((p, i) => keys.set(p, u.k[i])); sel = null; $('edUndo').disabled = !undo.length; await Promise.all(T.pages.map((p) => p.bgImg && loadBg(p.bgImg))); full(); };
 $('edCancel').onclick = tryClose; box.oncancel = (e) => { e.preventDefault(); tryClose(); };
 $('edSave').onclick = () => { T.name = $('edName').value.trim() || '내 템플릿'; close(T); };
 box.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) { e.preventDefault(); $('edUndo').click(); } });

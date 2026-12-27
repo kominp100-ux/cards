@@ -2,6 +2,8 @@
 import { client, shape } from './genrank.mjs'; import { findChange, findOdd, arrange } from '../public/js/change.js'; import { usable } from '../public/js/pick.js'; import { traceItem, pickTraces } from '../public/js/trace.js';
 const STEP = 8, EARLY = 56, KEEP = 40, ODD = 60, READ = 2, DEEP = 200, DAILY = 500, // READ: 답변 원문은 커서 한 번에 두 개만, DEEP: 인기 소재 200개의 근거만 살핀다
   kst = (t) => new Date(t + 9 * 36e5);
+// 새 주 소식을 처음 낼 때 지난주 것을 남긴다. 새 소재가 찰 때까지 함께 보여 준다
+async function release(store, v) { const old = await store.get('changes'); if (old && old.week !== v.week) await store.put('changes-prev', old); await store.put('changes', v); }
 export const publish = (st) => ({ week: st.week, checked: st.checked, list: arrange(st.found).slice(0, KEEP), odd: arrange(st.odd || []).slice(0, ODD).map(({ score, ...x }) => x) });
 
 export async function watch({ key, store, week, now = Date.now() }) {
@@ -15,7 +17,7 @@ export async function watch({ key, store, week, now = Date.now() }) {
   if (got.some((r) => r.status === 429)) return 'limit'; // 한도에 걸리면 다음 차례에 같은 곳부터 다시 본다
   got.forEach((r, n) => { if (r instanceof Error) return; st.checked++; const c = findChange(r, list[n], week); if (c) return void st.found.push(c); const o = findOdd(r, list[n], week); if (o) (st.odd ??= []).push(o); });
   st.i += list.length; st.done = st.i >= all.length; await store.put('watch', st);
-  if ((st.checked >= EARLY - STEP && st.found.length >= 3) || st.done) await store.put('changes', publish(st)); // 새 소식이 모이기 전에는 지난 소식을 그대로 둔다
+  if ((st.checked >= EARLY - STEP && st.found.length >= 3) || st.done) await release(store, publish(st)); // 새 소식이 모이기 전에는 지난 소식을 그대로 둔다
   return `${st.i}/${all.length}`;
 }
 

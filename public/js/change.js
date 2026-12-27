@@ -30,7 +30,8 @@ export function findOdd(h, meta, week) {
 export function arrange(list) { const l = [...list].sort((a, b) => b.score - a.score), out = [], seen = {}; while (l.length) { const cost = (x) => x.score + (x.ready ? 15 : 0) - (seen[x.field] || 0) * 9; l.sort((a, b) => cost(b) - cost(a)); const x = l.shift(); seen[x.field] = (seen[x.field] || 0) + 1; out.push(x); } return out; }
 
 // 이번 주 답변 전체(f)와 맞을 때만 카드에 쓴다
-export function attach(f, ch) {
+export function attach(f, news) {
+  const ch = news?.prev?.week === f.week ? news.prev : news; // 지난주 소재를 함께 보여 주는 동안에는 답변의 주에 맞는 소식을 쓴다
   if (f.clue && ch?.week === f.week && ch.traces?.some((x) => x.slug === f.slug)) return Object.assign(f, { trace: f.clue, quote: f.clue.quote || f.quote });
   const c = ch?.week === f.week && ch.list?.find((x) => x.slug === f.slug); if (!c) return f;
   const now = f.firsts.find((x) => x.ai === c.ai)?.brands || [], ok = c.kind === 'lead' ? f.leader === c.to : now.includes(c.to) && !now.includes(c.from);

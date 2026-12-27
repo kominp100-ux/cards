@@ -9,6 +9,7 @@ const file = (k) => join(dir, k.replace(/[^\w-]/g, '_') + '.json'), read = (k) =
 const store = {
   get: (k) => read(k).then((s) => s && JSON.parse(s)), put: (k, v) => writeFile(file(k), JSON.stringify(v)),
   many: async (ks) => new Map((await Promise.all(ks.map(async (k) => { const v = await read(k); return v && [k, { v, w: k.startsWith('q-') ? JSON.parse(v).week : '' }]; }))).filter(Boolean)),
+  weeks: async (ks) => new Map((await Promise.all(ks.map(async (k) => { const v = await read(k); return v && [k, JSON.parse(v).week]; }))).filter(Boolean)),
   add: (k, n) => (line = line.then(async () => { const t = ((await store.get(k)) || 0) + n; await store.put(k, t); return t; })),
 };
 const key = await readFile(at('.env'), 'utf8').then((s) => s.match(/^GENRANK_API_KEY=(.+)$/m)?.[1].trim()).catch(() => null);
