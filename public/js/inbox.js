@@ -67,7 +67,7 @@ export async function startInbox(app) {
   function remember(slug, tales) { const was = read().made || {}, { [slug]: old = [], ...rest } = was; write({ made: Object.fromEntries([...Object.entries(rest), [slug, [...new Set([...old, ...tales])].filter(Boolean).slice(-8)]].slice(-400)) }); }
   if (!read().made) for (const x of items.toReversed()) remember(x.q.slug, talesOf(x)); // 이 기록이 생기기 전에 만든 카드
   function topics() {
-    const ul = $('news').querySelector('ul'); if (!ul || !pool.length) return; const { queue, made: past = {} } = read(), list = queue.map((s) => info.get(s)).filter(Boolean).map((x) => (past[x.slug] ? { ...x, again: true } : x));
+    const ul = $('news').querySelector('ul'); if (!ul || !pool.length) return; const now = read(), { queue, made: past = {} } = now, list = queue.map((s) => info.get(s)).filter(Boolean).map((x) => (past[x.slug] && !told(now, x) ? { ...x, again: true } : x));
     // 맨 앞 소재는 첫 화면 맨 위에 두고, 나머지를 목록에 놓는다. 글은 read.js에서 특수문자를 바꿔 넣는다
     move(() => [...$('now').children, ...ul.children], (e) => e.dataset.slug || e.querySelector('[data-slug]')?.dataset.slug, () => {
       $('now').innerHTML = list.length ? nowHtml(list[0], fresh.has(list[0].slug)) : ''; ul.innerHTML = list.slice(1).map((x) => topicHtml(x, lineOf(x), fresh.has(x.slug))).join('');
