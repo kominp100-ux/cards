@@ -97,16 +97,14 @@ function reads(c, e, t) {
     let top = e.y + Math.max(20, (e.h - all) / 2); top = put([y], big, 900, e.ink, top, 1.2); top = put(clip(c, under, w, 52, 700, 1), 52, 700, e.ink, top); if (l.length) top = put(l, 48, 700, e.ink, top + 28);
     if (t.kind !== 'own') top = put([from(t)], 38, 600, faint, top + 18); c.fillStyle = e.rule; c.fillRect(e.x, top + 28, e.w, 3); put(n, 40, 600, e.ink, top + 58, 1.4); return;
   }
-  if (t.kind !== 'blog') { // 글 하나를 크게
-    const l = clip(c, `“${t.t}”`, w, 64, 800, 5), note = t.kind === 'same' ? `근거로 든 AI: ${t.ais.join(', ')}` : `${t.who}의 첫 답: ${t.brand}`, n = clip(c, note, w, 40, 600, 3), all = l.length * 64 * 1.3 + 30 + 52 + 60 + n.length * 40 * 1.4; let y = e.y + Math.max(30, (e.h - all) / 2);
-    y = put(l, 64, 800, e.ink, y); y = put([from(t)], 38, 600, faint, y + 24); c.fillStyle = e.rule; c.fillRect(e.x, y + 30, e.w, 3); put(n, 40, 600, e.ink, y + 62, 1.4); return;
+  if (['shop', 'blog'].includes(t.kind)) { // 표지에서 물은 답을 크게: 몇 개가 모두 무엇이었는지
+    const y = `${t.reads.length}개 모두`, what = t.kind === 'shop' ? '네이버 쇼핑 상품' : '네이버 블로그 글'; let big = 200; font(c, big, 900); big = Math.min(200, Math.floor(200 * w / c.measureText(y).width));
+    const room = e.h - 40 - big * 1.2 - 90 - 58 - 62, l = t.reads.slice(0, Math.max(1, Math.min(3, Math.floor(room / 66)))).map((r) => clip(c, `· ${r.t}`, w, 42, 600, 1)[0]), n = clip(c, `먼저 꼽은 이름은 ${t.brand}`, w, 40, 600, 2), all = big * 1.2 + 90 + l.length * 66 + 58 + n.length * 56;
+    let top = e.y + Math.max(20, (e.h - all) / 2); top = put([y], big, 900, e.ink, top, 1.2); top = put([what], 60, 800, e.ink, top); top = put(l, 42, 600, faint, top + 12, 1.57); c.fillStyle = e.rule; c.fillRect(e.x, top + 28, e.w, 3); put(n, 40, 600, e.ink, top + 58, 1.4); return;
   }
-  const rows = t.reads.slice(0, 5), more = t.reads.length - rows.length, h = (e.h - 80) / rows.length;
-  rows.forEach((r, i) => {
-    const y = e.y + h * i; if (i || e.flat) { c.fillStyle = e.rule; c.fillRect(e.x, y, e.w, 3); }
-    const size = h > 140 ? 46 : 42, l = clip(c, r.t, w, size, 700, 2); put(l, size, 700, e.ink, y + (h - l.length * size * 1.3) / 2);
-  });
-  c.fillStyle = e.rule; c.fillRect(e.x, e.y + e.h - 80, e.w, 3); put([more ? `${more}개 더 있고, 모두 네이버 블로그 글` : '모두 네이버 블로그 글'], 36, 600, faint, e.y + e.h - 63);
+  // 글 하나를 크게
+  const l = clip(c, `“${t.t}”`, w, 64, 800, 5), note = t.kind === 'same' ? `근거로 든 AI: ${t.ais.join(', ')}` : `${iga(t.who)} 적은 근거는 이 한 페이지. 첫 답은 ${t.brand}`, n = clip(c, note, w, 40, 600, 3), all = l.length * 64 * 1.3 + 30 + 52 + 60 + n.length * 40 * 1.4; let y = e.y + Math.max(30, (e.h - all) / 2);
+  y = put(l, 64, 800, e.ink, y); y = put([from(t)], 38, 600, faint, y + 24); c.fillStyle = e.rule; c.fillRect(e.x, y + 30, e.w, 3); put(n, 40, 600, e.ink, y + 62, 1.4);
 }
 // 배경 그림은 한 번만 읽어 두고 다시 쓴다
 const bgs = new Map();
@@ -117,7 +115,7 @@ export function renderPage(cv, tpl, accent, i, d, scale = 1) {
   const real = (e) => { const o = { ...e }; for (const k in o) if (o[k] === '$a') o[k] = accent; return o; };
   c.fillStyle = p.bg === '$a' ? accent : p.bg; c.fillRect(0, 0, W, H);
   if (p.bgImg) { const b = loadBg(p.bgImg); if (b.img.ok) image(c, { x: 0, y: 0, w: W, h: H }, b.img, accent); }
-  const f = d.facts, v = { ...d, page: i + 1, pages: pages.length, topic: f.topic, question: f.question, total: f.total, quote: f.quote?.text, quoteAi: f.quote?.ai, domains: f.domains.slice(0, 3).map((x) => x.name).join(', '), ailabel: d.img ? ' · 그림은 AI 생성' : '' };
+  const f = d.facts, v = { ...d, page: i + 1, pages: pages.length, topic: f.topic, question: f.question, total: f.total, quote: f.quote?.text, quoteAi: f.quote?.ai, domains: f.trace?.kind === 'shop' ? `네이버 쇼핑 상품 ${f.trace.n}개` : f.domains.slice(0, 3).map((x) => x.name).join(', '), ailabel: d.img ? ' · 그림은 AI 생성' : '' };
   const sec = d.story[sayOf(pages, i)], subs = subLines(pages, i, d); Object.assign(v, { tag: sec.tag, head: sec.head });
   const swap = f.trace && SWAP(f.trace); if (swap) v.M = f.M;
   const fill = (s, e) => (swap?.get(s) || s).replace('{sub}', () => subs.get(e) ?? '').replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
@@ -145,10 +143,10 @@ export function renderPage(cv, tpl, accent, i, d, scale = 1) {
       if (mark) { c.fillStyle = e.rule; c.fillRect(e.x + col, e.y, 3, e.h); }
     }
     if (e.t === 'bars') {
-      const list = f.trace ? f.trace.kinds.slice(0, 5) : f.top, unit = f.trace ? '개' : '번', whole = f.trace ? f.trace.total : f.total, h = Math.min(e.h / list.length, e.h / 3.4);
+      const per = f.trace?.per, list = per || (f.trace ? f.trace.kinds.slice(0, 5) : f.top), unit = f.trace ? '개' : '번', whole = f.trace ? f.trace.total : f.total, h = Math.min(e.h / list.length, e.h / 3.4), side = per ? 300 : 160;
       list.forEach((x, n) => {
-        const y = e.y + h * n; one(c, x.name, e.x, y + h * .3, e.w - 170, 52, 800, e.ink); one(c, `${x.n}${unit}`, e.x + e.w, y + h * .3, 160, 52, 800, e.ink, 'right');
-        c.fillStyle = e.track; c.fillRect(e.x, y + h * .58, e.w, 30); c.fillStyle = e.bar; c.fillRect(e.x, y + h * .58, e.w * x.n / whole, 30);
+        const y = e.y + h * n; one(c, x.name, e.x, y + h * .3, e.w - side - 10, 52, 800, e.ink); one(c, per ? `${x.of}개 중 ${x.n}개` : `${x.n}${unit}`, e.x + e.w, y + h * .3, side, 52, 800, e.ink, 'right');
+        c.fillStyle = e.track; c.fillRect(e.x, y + h * .58, e.w, 30); c.fillStyle = e.bar; c.fillRect(e.x, y + h * .58, e.w * x.n / (x.of || whole), 30);
       });
     }
     if (e.t === 'choices') {

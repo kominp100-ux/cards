@@ -24,7 +24,7 @@ const out = (r) => (/^https?:\/\//.test(r.u) ? `<a href="${esc(r.u)}" target="_b
 export function traceHtml(f) {
   const t = f.trace, s = traceStory(t, f), list = t.kind === 'same' ? [t] : t.reads;
   return `<section class="trace"><h3>${esc(s.first.head)}</h3>${t.kind === 'same' ? `<p class="from">근거로 든 AI: ${esc(t.ais.join(', '))}</p>` : ''}<ol>${list.map((r) => `<li>${out(r)} <span>${esc(kindOf(r.d) === '그 밖의 사이트' ? r.d : kindOf(r.d))}${t.kind === 'old' ? `, ${t.day.label}` : ''}</span></li>`).join('')}</ol>
-<h3>${esc(s.top.head)}</h3><ul>${t.kinds.map((k) => `<li>${esc(k.name)} <span>${k.n}개</span></li>`).join('')}</ul><p class="from">${esc(noteOf(t))}</p><p class="from">${esc(weekLabel(f.week))}, ${link(f.slug, `GenRank.com의 "${f.topic}" 질문에 나온 인용 출처`)}</p></section>
+<h3>${esc(s.top.head)}</h3><ul>${(t.per || t.kinds).map((k) => `<li>${esc(k.name)} <span>${k.of ? `근거 ${k.of}개 중 ` : ''}${k.n}개</span></li>`).join('')}</ul><p class="from">${esc(noteOf(t))}</p><p class="from">${esc(weekLabel(f.week))}, ${link(f.slug, `GenRank.com의 "${f.topic}" 질문에 나온 인용 출처`)}</p></section>
 `;
 }
 // 찾아 둔 소재 한 줄. 자바스크립트가 없어도 소재 주소로 열린다
@@ -39,7 +39,7 @@ export function newsHtml(ch, max = NEWS) {
   if (!topicsOf(ch).length) return '';
   const next = new Date(Date.parse(ch.week) + 6048e5).toISOString().slice(0, 10);
   return `<details class="fold" id="foldNews" open><summary><h2 id="h-news">찾아 둔 소재 <span id="newsN"></span></h2></summary>
-<p class="soft">${ch.prev ? `AI가 광고 글, 그 회사 홈페이지, 오래된 글을 보고 추천한 것부터 골라 둡니다. ${md(ch.week)} 주 소재가 찰 때까지 ${md(ch.prev.week)} 주 것도 함께 보여 드립니다.` : `매주 질문 ${ch.checked}개를 살펴, AI가 광고 글, 그 회사 홈페이지, 오래된 글을 보고 추천한 것부터 골라 둡니다.`}</p>
+<p class="soft">${ch.prev ? `AI가 쇼핑 상품, 광고 글, 그 회사 홈페이지를 근거로 추천한 것부터 골라 둡니다. ${md(ch.week)} 주 소재가 찰 때까지 ${md(ch.prev.week)} 주 것도 함께 보여 드립니다.` : `매주 질문 ${ch.checked}개를 살펴, AI가 쇼핑 상품, 광고 글, 그 회사 홈페이지를 근거로 추천한 것부터 골라 둡니다.`}</p>
 <ul>${topicsOf(ch).slice(1, max).map((c) => topicHtml(c, lineOf(c))).join('')}</ul>
 <p class="next">${md(ch.week)} 주 소재입니다. 다음 소재는 <b>${md(next)} 일요일</b>에 나옵니다. <a href="sunday.ics" download>일요일 알림을 내 달력에 넣기</a></p></details>`;
 }
@@ -49,7 +49,7 @@ export function readHtml(f, title, exact = true) {
   const s = storyOf({ ...f, change: null, trace: null }), most = Math.max(...f.top.map((t) => t.n)), odd = new Set(f.others.map((x) => x.ai));
   const from = (t) => `<p class="from">${esc(weekLabel(f.week))}, ${link(f.slug, `GenRank.com의 "${f.topic}" 질문에 나온 ${t}`)}</p>`;
   return `<details><summary>이 카드의 근거 보기</summary>
-<h2>${esc(title.replace(/\n/g, ' '))}</h2>
+<h2>${esc(f.trace ? flatTitle(f.trace, f.topic) : title.replace(/\n/g, ' '))}</h2>
 <p class="soft">카드에 담긴 내용과 근거입니다. 숫자와 이름은 AI가 아니라 코드가 GenRank 데이터에서 계산했습니다.</p>
 <div class="proof">
 ${f.trace ? traceHtml(f) : ''}<section><h3>${esc(s.first.head)}</h3><table><caption>AI ${f.M}곳이 먼저 꼽은 이름</caption><tbody>${f.firsts.map((x) => `<tr${odd.has(x.ai) && f.kind !== 'split' ? ' class="odd"' : ''}><th scope="row">${esc(x.ai)}</th><td>${esc(x.brands.join(', '))}</td></tr>`).join('')}</tbody></table>${from('AI별 답변')}</section>

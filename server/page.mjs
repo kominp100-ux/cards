@@ -3,10 +3,9 @@ import { usable, splitNames, cardNames } from '../public/js/pick.js';
 import { baseCopy } from '../public/js/copy.js';
 import { NEWS, hook, esc, originHtml, readHtml, newsHtml, topNow, questionHtml, sourceHtml, pageTitle } from '../public/js/read.js';
 import { changeTitle, attach } from '../public/js/change.js';
-import { topicsOf } from '../public/js/trace.js';
+import { topicsOf, FIRST as HOME } from '../public/js/trace.js';
 import { helpHtml } from '../public/js/notice.js';
 import { Collector, newsOf } from './collector.mjs';
-export const HOME = 'restaurant-brands-best-general';
 const HEAD = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'DENY' };
 
 // 답변 원문은 빼고, 카드에 나오는 사실만 남긴다
@@ -38,7 +37,7 @@ export async function page(url, store, html, key) {
   const image = `${origin}/${home ? 'og.jpg' : p?.pic || 'og.jpg'}`, addr = origin + (home ? '/' : '/q/' + slug), size = image.endsWith('og.jpg') ? [1200, 630] : [832, 1040];
   const name = home ? '카드뉴스 생성기: AI가 무엇을 보고 추천했는지 매주 캐내 드립니다' : title;
   html = swap(html, 'meta', `<title>${esc(name)}</title>
-<meta name="description" content="${esc(home ? '이번 주에 올릴 카드뉴스를 아직 못 정한 인스타 계정 운영자를 위한 곳입니다. AI가 광고 글이나 그 회사 홈페이지를 보고 추천한 것까지 찾아 두고, 한 번 만든 내 템플릿에 카드 5장으로 채웁니다. 데이터 출처: GenRank.com' : desc)}">
+<meta name="description" content="${esc(home ? '이번 주에 올릴 카드뉴스를 아직 못 정한 인스타 계정 운영자를 위한 곳입니다. AI가 쇼핑 상품이나 광고 글을 근거로 추천한 것까지 찾아 두고, 한 번 만든 내 템플릿에 카드 5장으로 채웁니다. 데이터 출처: GenRank.com' : desc)}">
 ${topic || home ? `<link rel="canonical" href="${esc(addr)}">` : ''}${p || home ? '' : '<meta name="robots" content="noindex">'}
 <meta property="og:type" content="website"><meta property="og:site_name" content="카드뉴스 생성기"><meta property="og:locale" content="ko_KR"><meta property="og:url" content="${esc(addr)}">
 <meta property="og:title" content="${esc(home ? name : p ? hook(p.f) : title)}"><meta property="og:description" content="${esc(desc)}">

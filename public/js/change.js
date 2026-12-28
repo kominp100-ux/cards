@@ -1,5 +1,5 @@
 // 지난 3주와 이번 주의 첫 답을 비교해 바뀐 답을 찾는다. AI를 쓰지 않는다. 서버, 브라우저, 준비 스크립트가 함께 쓴다.
-import { brand, LABEL } from './facts.js';
+import { brand, LABEL } from './facts.js'; import { FIRST } from './trace.js';
 const flat = (s) => s.toLowerCase().replace(/[^0-9a-z가-힣]/g, ''), alike = (a, b) => flat(a).includes(flat(b)) || flat(b).includes(flat(a)); // 이름만 조금 다른 것은 바뀐 것으로 보지 않는다
 // 받침이 있으면 "이", 없으면 "가"
 export const iga = (s) => { const c = s.charCodeAt(s.length - 1) - 0xac00; return s + (/^(GPT|Claude|Gemini)$/.test(s) || !(c >= 0 && c % 28) ? '가' : '이'); };
@@ -32,7 +32,8 @@ export function arrange(list) { const l = [...list].sort((a, b) => b.score - a.s
 // 이번 주 답변 전체(f)와 맞을 때만 카드에 쓴다
 export function attach(f, news) {
   const ch = news?.prev?.week === f.week ? news.prev : news; // 지난주 소재를 함께 보여 주는 동안에는 답변의 주에 맞는 소식을 쓴다
-  if (f.clue && ch?.week === f.week && ch.traces?.some((x) => x.slug === f.slug)) return Object.assign(f, { trace: f.clue, quote: f.clue.quote || f.quote });
+  // 처음 보이는 소재는 이번 주 목록에 없어도 근거 이야기를 보여 준다
+  if (f.clue && (f.slug === FIRST || (ch?.week === f.week && ch.traces?.some((x) => x.slug === f.slug)))) return Object.assign(f, { trace: f.clue, quote: f.clue.quote || f.quote });
   const c = ch?.week === f.week && ch.list?.find((x) => x.slug === f.slug); if (!c) return f;
   const now = f.firsts.find((x) => x.ai === c.ai)?.brands || [], ok = c.kind === 'lead' ? f.leader === c.to : now.includes(c.to) && !now.includes(c.from);
   return ok ? Object.assign(f, { change: { ...c, stay: f.firsts.filter((x) => x.brands.includes(c.from)).length, toN: f.firsts.filter((x) => x.brands.includes(c.to)).length } }) : f;

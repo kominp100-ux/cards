@@ -33,6 +33,7 @@ button.main { background: var(--ink); color: #fff; }
 header { padding: 24px var(--pad) 0; }
 header p { color: var(--soft); }
 header .who { margin-bottom: 2px; font-size: 17px; font-weight: 800; }
+header .fact b { color: var(--ink); } header .fact small { font-size: 13px; white-space: nowrap; }
 /* 지금 만들 소재: 맨 위 한 줄과 빨간 "제작" */
 #now { padding: 14px var(--pad) 0; }
 #now:empty { display: none; }
@@ -68,9 +69,9 @@ main { padding: 32px 0 24px; margin-top: 24px; background: var(--ground); }
 .btn { display: inline-flex; align-items: center; min-height: 46px; padding: 0 18px; border: 2px solid var(--ink); border-radius: 6px; background: #fff; text-decoration: none; }
 /* 휴대폰과 태블릿: 한 줄로 쌓고, 제작 버튼과 첫 카드가 첫 화면에 들어오게 줄인다 */
 @media (max-width: 959px) {
-  header { padding-top: 16px; }
+  header { padding-top: 10px; }
   h1 { font-size: 26px; margin-bottom: 2px; }
-  header p { font-size: 15px; line-height: 1.45; }
+  header p { font-size: 15px; line-height: 1.4; }
   header .who { font-size: 16px; }
   #now { padding-top: 8px; }
   #now a[data-slug] { padding: 9px 0 2px; }
@@ -78,7 +79,7 @@ main { padding: 32px 0 24px; margin-top: 24px; background: var(--ground); }
   #tplBox h2 { font-size: 21px; }
   main { display: flex; flex-direction: column; margin-top: 4px; padding-top: 4px; }
   #cards { padding-block: 10px 18px; }
-  #cards figure { width: min(67vw, 400px); }
+  #cards figure { width: min(64vw, 400px); }
   #question { order: 1; padding-top: 14px; }
 }
 /* 폭 599px까지: "카드 저장"은 한 줄 가득, 나머지 둘은 아래에 나란히 */
@@ -108,6 +109,7 @@ main { padding: 32px 0 24px; margin-top: 24px; background: var(--ground); }
   <h1>카드뉴스 생성기</h1>
   <p class="who">일요일 밤, 올릴 카드뉴스를 아직 못 정했다면</p>
   <p>AI 추천의 근거를 캐내 인스타 카드로 만듭니다.</p>
+  <p class="fact">질문 339개, AI 6곳이 모두 함께 본 글 <b>0개</b> <small>12월 20일 주</small></p>
 </header>
 
 <section id="now" aria-label="지금 만들 소재"><!--now--><!--/now--></section>

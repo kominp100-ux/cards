@@ -2,7 +2,7 @@
 import { allItems, putItems, removeItems } from './store.js';
 import { usable, splitNames, cardNames } from './pick.js';
 import { topicHtml, nowHtml, lineOf } from './read.js';
-import { traceLine, flatTitle } from './trace.js';
+import { traceLine, flatTitle, coverTitle } from './trace.js';
 import { NOTICE, tellSlow } from './notice.js';
 import { move, count, sortable, toast, morph } from './motion.js';
 const $ = (id) => document.getElementById(id), KEY = 'cardnews:auto', OLD = 'cardnews:collect', MAX = 30, BATCH = 5, QUEUE = 20;
@@ -63,7 +63,7 @@ export async function startInbox(app) {
 
   // --- 찾아 둔 소재 ---
   // 만든 소재마다 어떤 이야기였는지 적어 둔다. 카드를 지워도 남는다
-  const talesOf = (x) => { const t = tale(app.title(x.id)), c = usable(x.q)?.f.clue, flat = c && tale(flatTitle(c, x.q.topic)); const h = info.get(x.q.slug); return [t, flat === t && tale(traceLine(c)), h?.from && t.includes(h.from) && t.includes(h.to) && tale(lineOf(h))].filter(Boolean); };
+  const talesOf = (x) => { const t = tale(app.title(x.id)), c = usable(x.q)?.f.clue, flat = c && [flatTitle(c, x.q.topic), coverTitle(c, x.q.topic)].map(tale); const h = info.get(x.q.slug); return [t, flat?.includes(t) && tale(traceLine(c)), h?.from && t.includes(h.from) && t.includes(h.to) && tale(lineOf(h))].filter(Boolean); };
   function remember(slug, tales) { const was = read().made || {}, { [slug]: old = [], ...rest } = was; write({ made: Object.fromEntries([...Object.entries(rest), [slug, [...new Set([...old, ...tales])].filter(Boolean).slice(-8)]].slice(-400)) }); }
   if (!read().made) for (const x of items.toReversed()) remember(x.q.slug, talesOf(x)); // 이 기록이 생기기 전에 만든 카드
   function topics() {
