@@ -25,10 +25,9 @@ addEventListener('hashchange', () => { if (/^#pc=/.test(location.hash)) location
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify({ tpl: S.tpl, accents: S.accents, account: S.account })); } catch { /* 저장 못 해도 동작은 한다 */ } };
 
 // 화면을 여는 동안 느리거나 실패하면 알려 준다
-const wait = (m, retry) => { $('wait').hidden = !m; $('wait').textContent = m || ''; $('wait').classList.toggle('bad', !!retry); if (retry) { const b = document.createElement('button'); b.type = 'button'; b.textContent = '다시 열기'; b.onclick = () => location.reload(); $('wait').append(' ', b); } };
-const slow = setTimeout(() => wait(NOTICE.slowOpen), 5000);
+const wait = opening.say; // 첫 HTML에 있다. 5초, 30초, 파일을 못 받았을 때의 안내도 거기서 한다
 const want = document.body.dataset; // 소재 주소(/q/소재)로 들어왔을 때 서버가 적어 둔 것
-const [questions, examples, pictures, changes] = await Promise.all([fetch('data/questions.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch((e) => { clearTimeout(slow); wait(NOTICE.openFail, true); throw e; }), fetch('examples/examples.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({})), fetch('pictures/list.json').then((r) => (r.ok ? r.json() : [])).then((l) => new Set(l)).catch(() => new Set()), fetch('api/changes').then((r) => (r.ok ? r.json() : {})).catch(() => ({}))]);
+const [questions, examples, pictures, changes] = await Promise.all([fetch('data/questions.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }), fetch('examples/examples.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({})), fetch('pictures/list.json').then((r) => (r.ok ? r.json() : [])).then((l) => new Set(l)).catch(() => new Set()), fetch('api/changes').then((r) => (r.ok ? r.json() : {})).catch(() => ({}))]);
 // 이번 주에 답이 바뀐 소재면 그 이야기를 카드에 넣는다
 const factsOf = (q) => attach(computeFacts(q), changes);
 // 미리 그려 둔 그림: 소재 전용이 없으면 그 분야의 공용 그림을 쓴다
@@ -88,7 +87,7 @@ let seenSlug; function sync() {
   { const all = [...document.querySelectorAll('#topics button')], on = all.find((b) => b.dataset.slug === S.slug); all.forEach((b, i) => { b.setAttribute('aria-checked', b === on); b.tabIndex = b === on || (!on && !i) ? 0 : -1; }); }
   $('question').innerHTML = questionHtml(f); $('src').innerHTML = sourceHtml(f); // 두 글 모두 read.js에서 특수문자를 바꿔 넣는다
   const q = found[S.slug]?.q || questions.find((x) => x.slug === S.slug); const shown = $('read').firstElementChild?.open; $('read').innerHTML = readHtml(f, w.title, !Object.keys(splitNames(q, cardNames(f))).length); if (shown) $('read').firstElementChild.open = true; // 펼쳐 둔 근거는 소재를 바꿔도 펼쳐 둔다
-  address(f); clearTimeout(slow); wait('');
+  address(f); opening.ready(); wait('');
   $('title').value = w.title; $('sub').value = w.sub; $('scene').value = w.image; $('accent').value = accent();
   const local = modeOf(S.slug) === 'local'; $('local').hidden = $('scenebox').hidden = !local; $('exnote').hidden = local; $('seg').hidden = !!found[S.slug]; inbox?.mark(S.slug); showLines(); showShots(); picNav(); draw();
 }
@@ -291,4 +290,4 @@ inbox = await startInbox({
 if (remote) remote.dial(); else if (pair.own) say('이 PC가 연결을 받는 쪽입니다. QR은 폰으로 찍어 주세요.');
 // 전에 폰을 연결해 둔 PC면 새로고침해도 이어서 받는다
 if (host?.saved) { share(); ai.connect().then((r) => { if (r.state === 'ok') { $('offline').hidden = true; $('online').hidden = false; } }).catch(() => {}); }
-if (later) { clearTimeout(slow); if (!(await inbox.open({ slug: want.slug, topic: want.topic, field: want.field, week: want.week || undefined }))) { const m = $('wait').textContent; sync(); wait(m); } }
+if (later) { opening.ready(); if (!(await inbox.open({ slug: want.slug, topic: want.topic, field: want.field, week: want.week || undefined }))) { const m = $('wait').textContent; sync(); wait(m); } }

@@ -38,7 +38,7 @@ const clock = (t) => { const d = new Date(t), days = Math.round((new Date(t).set
 
 export async function startInbox(app) {
   let items = await allItems().catch(() => []), current = null, busy = false, fresh = new Set();
-  const { week, list: pool } = await fetch('/api/pool').then((r) => (r.ok ? r.json() : {})).then((d) => ({ week: d.week || '', list: d.list || [] })).catch(() => ({ week: '', list: [] })), info = new Map(pool.map((x) => [x.slug, x]));
+  const { week, list: pool, none } = await fetch('/api/pool').then((r) => (r.ok ? r.json() : {})).then((d) => ({ week: d.week || '', list: d.list || [], none: Array.isArray(d.list) })).catch(() => ({ week: '', list: [] })), info = new Map(pool.map((x) => [x.slug, x]));
   const note = (m, bad) => { $('inNote').textContent = m; $('inNote').classList.toggle('bad', !!bad); };
   for (const x of items) app.add(x);
 
@@ -145,7 +145,7 @@ export async function startInbox(app) {
     d.addEventListener('toggle', () => { if (folds[id] === d.open) return; folds[id] = d.open; try { localStorage.setItem(FOLD, JSON.stringify(folds)); } catch { /* 저장 못 해도 접힌다 */ } });
   }
 
-  if (!pool.length) { $('moreTopics').disabled = true; note(NOTICE.poolFail, true); }
+  if (!pool.length) { $('moreTopics').disabled = true; note(none ? NOTICE.noPool : NOTICE.poolFail, !none); }
   else if (read().week !== week) deliver(false);
   settings(); show(); topics(); badge(); check(); arm(); setInterval(check, 20000); document.addEventListener('visibilitychange', () => document.hidden || check());
 

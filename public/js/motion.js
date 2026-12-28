@@ -170,7 +170,7 @@ export function fold(d, open) {
 globalThis.document?.addEventListener('click', (e) => { const s = e.target.closest?.('summary'), d = s?.parentElement; if (calm.matches || e.defaultPrevented || d?.tagName !== 'DETAILS') return; e.preventDefault(); fold(d, folds.has(d) ? !folds.get(d).open : !d.open); });
 
 // 마우스를 쓸 때만: 큰 버튼은 마우스 쪽으로 살짝 끌려오고, 마우스를 올린 자리는 은은하게 밝아진다
-const PULL = '#now .go,#news .go,#save,#both,#connect,#pcMake,#addTime,#edSave', GLOW = 'button,.btn,.file,.go,#now a,#news li,#more li', NEAR = 22; let pulled = new Set(), ask;
+const PULL = '#now .go,#news .go,#save,#both,#connect,#pcMake,#addTime,#edSave', GLOW = 'button,.btn,.file,.go,#now a[data-slug],#news li,#more li', NEAR = 22; let pulled = new Set(), ask;
 addEventListener('pointermove', (e) => {
   if (!mouse.matches || calm.matches || e.pointerType !== 'mouse' || ask) return;
   ask = requestAnimationFrame(() => {

@@ -1,30 +1,12 @@
-@font-face{font-family:"Pretendard Variable";src:url(fonts/PretendardVariable.woff2) format("woff2-variations");font-weight:45 920;font-display:swap}
-:root{color-scheme:light;--ink:#1a1d1c;--soft:#5b6663;--line:#c9d3d0;--ground:#a9bbb4;--red:#d7263d}
-*{box-sizing:border-box;min-width:0}
-[hidden]{display:none!important}
-body{margin:0;background:#fff;color:var(--ink);font:16px/1.55 "Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif;word-break:keep-all;overflow-x:clip}
-h1{font-size:30px;font-weight:900;line-height:1.15;margin:0 0 6px;letter-spacing:-.02em}
-h2{font-size:18px;font-weight:800;margin:0 0 12px}
-p{margin:0}a{color:inherit;font-weight:700;text-underline-offset:3px}
-header,#auto,#controls{padding:24px var(--pad) 0}header p,#question,#exnote,#status,.src{color:var(--soft)}
-#question{padding:0 var(--pad);font-weight:600;color:var(--ink)}
-button,input,textarea{font:inherit;color:inherit}
-button{min-height:46px;padding:0 18px;border:2px solid var(--ink);background:#fff;border-radius:6px;font-weight:700;cursor:pointer}
-button.main{background:var(--ink);color:#fff}
+/* 첫 화면의 색, 글꼴, 배치는 index.html의 <style>에 있다. 여기에는 편집기, 소재 목록, 근거 글, 움직임이 있다 */
+#auto,#controls{padding:24px var(--pad) 0}#exnote,#status,.src{color:var(--soft)}
 button:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:3px solid var(--red);outline-offset:2px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips button{min-height:44px;padding:0 15px;border-color:var(--line);font-weight:600}
 [aria-checked=true]{border-color:var(--red)!important;box-shadow:inset 0 0 0 1px var(--red)}
-main{background:var(--ground);padding:32px 0 24px;margin-top:24px}
-#cards{display:flex;gap:20px;overflow-x:auto;scroll-snap-type:x mandatory;padding:16px var(--pad) 26px;scroll-padding:var(--pad)}
-#cards figure{margin:0;flex:none;width:min(78vw,400px);scroll-snap-align:start}
-#cards canvas{display:block;width:100%;height:auto;aspect-ratio:4/5;background:#fff;box-shadow:0 10px 24px rgba(26,40,35,.2)}
-.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:8px var(--pad)}.src{padding:4px var(--pad);font-size:14px}main .src,#done{color:var(--ink)}#done{font-weight:700}
+.src{padding:4px var(--pad);font-size:14px}main .src,#done{color:var(--ink)}#done{font-weight:700}
 #controls{padding-bottom:40px}#controls section{padding-bottom:28px}
-#templates{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:14px}
-#templates button{height:auto;padding:5px 5px 6px;border-color:var(--line);font-size:13px;line-height:1.3}
-#templates canvas{display:block;width:100%;height:auto;aspect-ratio:4/5;margin-bottom:6px}
 .row{display:flex;gap:12px;margin-top:14px;align-items:end}.row>button{flex:1}.grow{flex:1}
 label{display:block;font-weight:600;font-size:15px}
 #controls section>label{margin-top:16px}
@@ -35,12 +17,7 @@ input[type=color]{display:block;width:64px;height:48px;margin-top:6px;padding:4p
 .seg input:checked+span{color:#fff}.seg input:focus-visible+span{outline:3px solid var(--red);outline-offset:-4px}
 #local{background:#eef3f1;padding:16px;border-radius:6px}#local ol{margin:0 0 14px;padding-left:20px}#local li{margin-bottom:8px}#local .main{width:100%}#status:not(:empty){margin-top:12px}
 #status.bad{color:#a5142a;font-weight:600}
-@media(min-width:960px){
-  body{display:grid;grid-template-columns:420px minmax(0,1fr);grid-template-rows:auto auto auto 1fr;min-height:100vh}
-  header,#tplBox,#auto,#controls{grid-column:1}#controls{padding-top:28px}
-  main{grid-column:2;grid-row:1/5;margin:0;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;justify-content:center;gap:8px}
-  #cards{padding-inline:48px;scroll-padding:48px;gap:28px}#cards figure{width:min(calc((100vh - 240px)*.8),560px)}.bar,.src,#question{padding-inline:48px}
-}
+@media(min-width:960px){#controls{padding-top:28px}.src{padding-inline:48px}}
 .link,.file{position:relative;font-weight:700;cursor:pointer}.link{display:inline-block;margin-top:14px;text-decoration:underline;text-underline-offset:3px;font-size:15px}
 .file{flex:1;display:grid!important;place-items:center;min-height:46px;border:2px solid var(--ink);border-radius:6px;padding:0 10px;text-align:center}
 .link input,.file input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer;font-size:0}.link:focus-within,.file:focus-within{outline:3px solid var(--red);outline-offset:2px}
@@ -68,24 +45,21 @@ input[type=time]{display:block;width:100%;height:46px;margin-top:6px;padding:0 1
 #lines{margin-top:18px}#lines summary{font-weight:700;cursor:pointer;min-height:44px;display:flex;align-items:center;text-decoration:underline;text-underline-offset:3px}select{display:block;width:100%;height:46px;margin-top:6px;padding:0 10px;border:2px solid var(--edge);border-radius:6px;background:#fff;font:inherit;font-size:16px;color:var(--ink)}
 #h-in{margin:26px 0 0}
 #picNav{align-items:center}#picNo{white-space:nowrap;font-variant-numeric:tabular-nums}#picNav button:disabled{opacity:.4;cursor:default}
-@media(max-width:959px){main{padding-top:20px;margin-top:20px}#topics{flex-wrap:nowrap;overflow-x:auto;margin-inline:calc(var(--pad)*-1);padding:3px var(--pad)}#topics button{flex:none}}
+@media(max-width:959px){#topics{flex-wrap:nowrap;overflow-x:auto;margin-inline:calc(var(--pad)*-1);padding:3px var(--pad)}#topics button{flex:none}}
 
-header .who{font-weight:800;font-size:17px;margin-bottom:2px}
-#question a,.src a{white-space:nowrap}#wait{padding:10px var(--pad) 0;font-weight:700}#wait.bad{color:#7d0f20}
-.steps{display:flex;flex-wrap:wrap;gap:10px;list-style:none;margin:0;padding:0;counter-reset:s}.steps li{counter-increment:s}.steps button::before,.steps .btn::before{content:counter(s) ".";margin-right:5px}
-.btn{display:inline-flex;align-items:center;min-height:46px;padding:0 18px;border:2px solid var(--ink);background:#fff;border-radius:6px;text-decoration:none}
+.src a{white-space:nowrap}
+.steps li{counter-increment:s}.steps button::before,.steps .btn::before{content:counter(s) ".";margin-right:5px}
 #read,#more{padding:40px var(--pad) 0}#read h2,#more h2{font-size:26px;font-weight:900;line-height:1.25;letter-spacing:-.02em;margin-bottom:8px}#more{padding-bottom:56px}
 .proof{display:grid;gap:36px;margin-top:26px}.proof section{border-top:3px solid var(--ink);padding-top:14px}.proof h3{font-size:18px;font-weight:800;line-height:1.35;margin:0 0 4px}
 .proof table{width:100%;border-collapse:collapse;font-size:16px}.proof caption{text-align:left;color:var(--soft);font-size:15px;padding-bottom:6px}.proof th{text-align:left;font-weight:500;padding:9px 12px 9px 0;vertical-align:top}.proof td{font-weight:800;padding:9px 0}.proof tr+tr{border-top:1px solid var(--line)}.proof .odd td{color:var(--red)}
 .bars th{width:46%}.bars td{display:grid;grid-template-columns:1fr 44px;align-items:center;gap:10px}.bars i{display:block;height:12px;background:var(--ink)}.bars b{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
 .proof blockquote{margin:8px 0 0;font-size:17px;line-height:1.65}.proof ul{list-style:none;margin:8px 0 0;padding:0}.proof li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;overflow-wrap:anywhere}.proof li+li{border-top:1px solid var(--line)}.proof li span{color:var(--soft);white-space:nowrap}.from{margin-top:12px;font-size:14px;color:var(--soft)}
 #more ul{list-style:none;margin:14px 0 0;padding:0;display:grid;column-gap:40px}#more a{display:grid;gap:2px;padding:14px 0;border-top:2px solid var(--line);text-decoration:none;font-weight:400}#more small{color:#a5142a;font-weight:700;font-size:14px}#more strong{font-size:18px;font-weight:800;line-height:1.35}#more span{color:var(--soft);font-size:15px}
-@media(min-width:960px){body{grid-template-rows:repeat(6,auto) 1fr}#news,#read,#more{grid-column:1}main{grid-row:1/8}}
 
 #news:empty{display:none}#news{padding:22px var(--pad) 0}#news h2{font-size:24px;font-weight:900;line-height:1.25;letter-spacing:-.02em;margin-bottom:4px}#news ul{list-style:none;margin:14px 0 0;padding:0}
 #news li a{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:14px;align-items:center;padding:11px 0;border-top:2px solid var(--line);text-decoration:none;font-weight:400}#news li:last-child a{border-bottom:2px solid var(--line)}
-#news li a>span{font-size:14px;color:var(--soft)}#news strong{font-size:18px;font-weight:800;line-height:1.35}
-#tplBox{padding:22px var(--pad) 0}#tplBox h2{font-size:24px;font-weight:900;line-height:1.25;letter-spacing:-.02em;margin-bottom:4px}#tplBox .row>button{padding:0 8px;font-size:15px}#tplMore{margin-top:6px}#tplMore summary{font-weight:700;font-size:15px;cursor:pointer;min-height:44px;display:flex;align-items:center;text-decoration:underline;text-underline-offset:3px}#tplMore .row{margin-top:4px}
+#news li a[data-slug]>span{font-size:14px;color:var(--soft)}#news strong{font-size:18px;font-weight:800;line-height:1.35}
+#tplBox .row>button{padding:0 8px;font-size:15px}#tplMore{margin-top:6px}#tplMore summary{font-weight:700;font-size:15px;cursor:pointer;min-height:44px;display:flex;align-items:center;text-decoration:underline;text-underline-offset:3px}#tplMore .row{margin-top:4px}
 #news [aria-current]{border-top-color:var(--red)!important;box-shadow:0 -1px 0 var(--red)}#news [aria-current] strong{color:var(--red)}.next{margin-top:12px;font-size:14px;color:var(--soft)}.next a{white-space:nowrap}
 .grid4{border-top:3px solid var(--ink);padding-top:14px;margin-top:26px}.grid4 h3{font-size:18px;font-weight:800;margin:0 0 4px}.grid4 table{width:100%;border-collapse:collapse;table-layout:fixed}.grid4 caption{text-align:left;color:var(--soft);font-size:15px;padding-bottom:6px}
 .grid4 th,.grid4 td{text-align:left;vertical-align:top;padding:10px 10px 10px 0;line-height:1.4;overflow-wrap:anywhere}.grid4 th{font-weight:500}.grid4 thead th{font-size:14px;color:var(--soft);vertical-align:bottom}.grid4 tbody tr{border-top:1px solid var(--line)}.grid4 td:last-child{font-weight:800}.grid4 .new{color:var(--red)}
@@ -107,28 +81,21 @@ header .who{font-weight:800;font-size:17px;margin-bottom:2px}
 
 #foldMade{margin-top:22px;border-block:2px solid var(--line)}#foldMade #inbox{margin-top:0}
 /* 내 템플릿: 고른 것에 빨간 도장이 찍힌다 */
-.hrow{display:flex;align-items:center;justify-content:space-between;gap:12px}#tplBox .hrow h2{margin:0}.hrow button{flex:none!important;min-height:44px;padding:0 14px;font-size:15px}
-#tplBox{padding-top:16px}#templates{margin-top:10px}#templates button{position:relative;border-color:var(--ink)}#templates [aria-checked=true]{border-color:var(--ink)!important;box-shadow:none}
-#templates{position:relative}.stamp{position:absolute;left:0;top:0;width:36px;height:36px;border-radius:50%;background:#fff url(favicon.svg) center/31px no-repeat;transform:rotate(-8deg);pointer-events:none}
+#templates [aria-checked=true]{border-color:var(--ink)!important;box-shadow:none}
 #tplMore .soft{margin-bottom:4px}
-@media(max-width:959px){header{padding-top:16px}h1{font-size:26px;margin-bottom:2px}header p{font-size:15px;line-height:1.45}header .who{font-size:16px}#tplBox{padding-top:10px}
-main{display:flex;flex-direction:column;margin-top:4px;padding-top:4px}#question{order:1;padding-top:14px}.src{order:2}#cards figure{width:min(74vw,400px)}#cards{padding-block:14px 18px}}
+@media(max-width:959px){.src{order:2}}
 #photoBtn{margin-top:10px;min-height:44px;font-size:15px}#photoNote{font-size:14px;margin-top:6px}#photoNote:empty{display:none}#photoNote.bad{color:#a5142a;font-weight:600}
 /* 소재마다 GenRank 원본 링크 */
-#news li:last-child a.go,#news li a.origin{border:0}#news li:last-child a{border-bottom:0}#news li:last-child{border-bottom:2px solid var(--line)}#news li a:first-child{padding-bottom:4px}
-#news li a.origin,#more li a.origin{display:inline-flex;align-items:center;min-height:32px;padding:0 0 8px;font-size:13px;font-weight:500;color:var(--soft);text-decoration:underline;text-underline-offset:3px;border:0}#more li>a:first-child{padding-bottom:2px}
+#news li:last-child a.go{border:0}#news li:last-child a{border-bottom:0}#news li:last-child{border-bottom:2px solid var(--line)}#news li a:first-child{padding-bottom:4px}
+#news li a.origin,#more li a.origin{display:flex;gap:0 6px;min-height:36px;padding:0 0 9px;border:0;font-weight:500}#more li>a:first-child{padding-bottom:2px}
 .trace ol{margin:10px 0 24px;padding-left:22px}.proof .trace ol li{display:list-item;padding:6px 0;border:0}.trace ol a{font-weight:600}
-/* 지금 만들 소재: 첫 화면 맨 위 한 줄. 누르면 바로 카드가 된다 */
-#now{padding:14px var(--pad) 0}#now:empty{display:none}#now a{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:14px;align-items:center;padding:12px 0;border-block:2px solid var(--ink);text-decoration:none;font-weight:400}
-#now strong{font-size:18px;font-weight:800;line-height:1.3}#now a>span{font-size:14px;line-height:1.4;color:var(--soft)}#now em{font-style:normal;font-size:13px;color:var(--red);margin-left:4px}
-#now .go{grid-area:1/2/3/3;display:grid;place-items:center;min-height:48px;padding:0 20px;background-color:var(--red);color:#fff;border-radius:6px;font-weight:800}
 #now small,#news small{font-size:13px;font-weight:600;color:var(--soft);display:inline-block}#now small.again,#news small.again{color:var(--red)}
-@media(min-width:960px){body{grid-template-rows:repeat(7,auto) 1fr}#now{grid-column:1}main{grid-row:1/9}}
-@media(max-width:959px){#now{padding-top:8px}#now a{padding:9px 0}}
 #photoBtn small{font-size:13px;font-weight:500;color:var(--soft);margin-left:4px}
-@media(max-width:959px){#tplBox h2{font-size:21px}#cards figure{width:min(67vw,400px)}#tplMore{margin-top:0}}
+@media(max-width:959px){#tplMore{margin-top:0}}
 #shotBox{margin-top:12px}#shotBox summary{font-weight:700;cursor:pointer;min-height:44px;display:flex;align-items:center;text-decoration:underline;text-underline-offset:3px}#shots label{display:block;margin-top:12px}
 
+/* 느리거나 안 될 때 */
+#helpBox:not(:has(dl)){display:none}#more nav details{border-bottom:0}#helpBox dl{margin:0}#helpBox dt{font-weight:800}#helpBox dd{margin:0 0 12px;color:var(--soft);font-size:15px}
 /* 움직임: 모양은 그대로 두고 움직임만 더한다. 나머지는 js/motion.js에 있다 */
 :root{--out:cubic-bezier(.22,1,.36,1);--spring:cubic-bezier(.34,1.7,.5,1);}
 @property --glow{syntax:"<number>";inherits:false;initial-value:0}
@@ -145,10 +112,10 @@ html{-webkit-tap-highlight-color:transparent}button,.btn,.file,.go,.seg,summary{
 /* 고른 템플릿의 도장이 옮겨 간다 */
 .stamp{transition:translate .45s var(--out)}
 /* 마우스를 올린 자리, 손가락으로 누른 자리만 은은하게 밝아진다. 손가락으로 쓰는 기기에서는 누른 뒤에 색이 남지 않게 한다 */
-button,.btn,.file,.go,#now a,#news li,#more li{--lit:169 187 180;background-image:radial-gradient(120px circle at var(--mx,50%) var(--my,50%),rgb(var(--lit)/calc(var(--glow)*.38)),transparent)}
-.main,.go,#toast button{--lit:255 255 255}#now a,#news li,#more li{transition:--glow .25s}
+button,.btn,.file,.go,#now a[data-slug],#news li,#more li{--lit:169 187 180;background-image:radial-gradient(120px circle at var(--mx,50%) var(--my,50%),rgb(var(--lit)/calc(var(--glow)*.38)),transparent)}
+.main,.go,#toast button{--lit:255 255 255}#now a[data-slug],#news li,#more li{transition:--glow .25s}
 @media(hover:hover) and (pointer:fine){
-  button:hover:not(:disabled),.btn:hover,.file:hover,a:hover>.go,#now a:hover,#news li:hover,#more li:hover{--glow:1}
+  button:hover:not(:disabled),.btn:hover,.file:hover,a:hover>.go,#now a[data-slug]:hover,#news li:hover,#more li:hover{--glow:1}
   button:hover{background-color:#eef3f1}
   button.main:hover{background-color:#343a38}
   .file:hover{background-color:#eef3f1}
@@ -188,16 +155,12 @@ button,.btn,.file,.go,#now a,#news li,#more li{--lit:169 187 180;background-imag
 #toast.on{translate:-50% 0;opacity:1;visibility:visible}#toast button{flex:none;min-height:44px;padding:0 12px;border:0;background-color:transparent;text-decoration:underline;text-underline-offset:4px}
 @media(min-width:960px){#toast{left:210px}}
 /* web-design-guidelines 점검에서 고친 것 */
-:root{--edge:#7d8a86;--pad:max(28px,env(safe-area-inset-left),env(safe-area-inset-right))}
-@media(max-width:599px){:root{--pad:max(20px,env(safe-area-inset-left),env(safe-area-inset-right))}}
-h1,h2,h3{text-wrap:balance}p,.origin,#now a>span,#news li a>span,#more span{text-wrap:pretty}
-#cards,#edPages,#topics{overscroll-behavior-x:contain}#editor,.tools,#zoom{overscroll-behavior:contain}
+h1,h2,h3{text-wrap:balance}p,.origin,#now a[data-slug]>span,#news li a[data-slug]>span,#more span{text-wrap:pretty}
+#edPages,#topics{overscroll-behavior-x:contain}#editor,.tools,#zoom{overscroll-behavior:contain}
 .skip{position:absolute;left:12px;top:-80px;z-index:10;padding:12px 18px;background:var(--ink);color:#fff;border-radius:6px}.skip:focus{top:12px}
-#now small,#news small,#photoBtn small{font-size:14px}#photoBtn small{display:inline-block}#templates button{font-size:clamp(13px,3.6vw,14px)}.seg span{min-height:46px}
-#news li a.origin,#more li a.origin{position:relative;z-index:1;font-size:14px}#news li a.origin::after,#more li a.origin::after{content:"";position:absolute;inset:-6px 0}
+#now small,#news small,#photoBtn small{font-size:14px}#photoBtn small{display:inline-block}.seg span{min-height:46px}
 .next a{display:flex;align-items:center;width:fit-content;min-height:44px}#moreTopics{margin-top:10px}
 .ebar,.pages,.tools{padding-inline:max(20px,env(safe-area-inset-left),env(safe-area-inset-right))}#toast{bottom:calc(24px + env(safe-area-inset-bottom))}
 @media(max-width:800px){.pages{padding-bottom:calc(30px + env(safe-area-inset-bottom))}}
-@media(max-width:959px){#cards{padding-top:10px}}@media(min-width:960px){#now small,#news small{font-size:13px}}
-@media(max-width:599px){.steps{display:grid;grid-template-columns:1fr 1fr;width:100%}.steps li:first-child{grid-column:1/-1}.steps li>*{width:100%;justify-content:center;padding:0 6px}.steps li+li>*{font-size:15px}.steps #save{min-height:52px}}
+@media(min-width:960px){#now small,#news small{font-size:13px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after,::backdrop{transition:none!important;animation:none!important}.press{scale:1!important}}

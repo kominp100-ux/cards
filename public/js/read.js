@@ -6,7 +6,9 @@ import { flatTitle, traceStory, kindOf, topicsOf, noteOf } from './trace.js';
 export const GENRANK = 'https://www.genrank.com/ko-kr/q/';
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const link = (slug, text) => `<a href="${GENRANK}${esc(slug)}" target="_blank" rel="noopener">${esc(text)}</a>`;
-export const questionHtml = (f) => `"${esc(f.question)}"라고 AI ${f.M}곳에 물은 답. ${link(f.slug, `GenRank.com에서 이 질문 보기`)}`;
+// 데이터 옆에 붙는 원본 링크. 어디로 가는지 알 수 있게 GenRank.com 주소를 글자로 보여 준다
+export const originHtml = (slug, text) => `<a class="origin" href="${GENRANK}${esc(slug)}" target="_blank" rel="noopener">${esc(text)} <span class="at">genrank.com/ko-kr/q/${esc(slug)}</span></a>`;
+export const questionHtml = (f) => `"${esc(f.question)}"라고 AI ${f.M}곳에 물은 답. ${originHtml(f.slug, 'GenRank.com에서 이 질문 보기')}`;
 export const sourceHtml = (f) => `출처: ${link(f.slug, 'GenRank.com')}, ${esc(weekLabel(f.week))}. AI의 답변을 모은 것이며 특정 브랜드를 추천하지 않습니다.`;
 
 const md = (w) => { const [, m, d] = w.split('-'); return `${+m}월 ${+d}일`; };
@@ -28,9 +30,9 @@ export function traceHtml(f) {
 // 찾아 둔 소재 한 줄. 자바스크립트가 없어도 소재 주소로 열린다
 export const lineOf = (x) => x.line || (x.from ? `${x.kind === 'lead' ? '가장 많이 꼽힌 답이 한 주 만에' : `${x.ai}의 답이 3주 만에`}: ${x.from} → ${x.to}` : x.title);
 const badge = (x, fresh) => (fresh ? ' <em>새 소재</em>' : '') + (x.week ? ` <small>${md(x.week)} 주</small>` : '') + (x.again ? ' <small class="again">전에 만든 소재, 새 이야기</small>' : '');
-export const topicHtml = (x, line, fresh) => `<li><a href="/q/${esc(x.slug)}" data-slug="${esc(x.slug)}"><strong>${esc(x.topic)}${badge(x, fresh)}</strong><span>${esc(line)}</span><b class="go">제작</b></a><a class="origin" href="${GENRANK}${esc(x.slug)}" target="_blank" rel="noopener">GenRank.com에서 "${esc(x.topic)}" 질문 보기</a></li>`;
+export const topicHtml = (x, line, fresh) => `<li><a href="/q/${esc(x.slug)}" data-slug="${esc(x.slug)}"><strong>${esc(x.topic)}${badge(x, fresh)}</strong><span>${esc(line)}</span><b class="go">제작</b></a>${originHtml(x.slug, `GenRank.com "${x.topic}" 질문`)}</li>`;
 // 첫 화면 맨 위의 소재 한 줄. 누르면 바로 카드가 된다
-export const nowHtml = (x, fresh) => `<a href="/q/${esc(x.slug)}" data-slug="${esc(x.slug)}"><strong>${esc(x.topic)}${badge(x, fresh)}</strong><span>${esc(lineOf(x))}</span><b class="go">제작</b></a>`;
+export const nowHtml = (x, fresh) => `<div class="lead"><a href="/q/${esc(x.slug)}" data-slug="${esc(x.slug)}"><strong>${esc(x.topic)}${badge(x, fresh)}</strong><span>${esc(lineOf(x))}</span><b class="go">제작</b></a>${originHtml(x.slug, '원본 질문')}</div>`;
 export const topNow = (ch) => { const x = topicsOf(ch)[0]; return x ? nowHtml(x) : ''; };
 export const NEWS = 5;
 export function newsHtml(ch, max = NEWS) {
