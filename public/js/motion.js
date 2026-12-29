@@ -78,7 +78,7 @@ export function zoom(box) {
     run = play(c, [{ transform: path() }, { transform: 'none' }], { duration: 420, fill: 'both' }); cv.style.visibility = 'hidden'; requestAnimationFrame(() => d.classList.add('on'));
   };
   d.addEventListener('cancel', (e) => { e.preventDefault(); shut(); }); d.onclick = shut;
-  box.addEventListener('click', (e) => { const f = e.target.closest('figure'); if (f && !d.open) open(f.querySelector('canvas')); });
+  box.addEventListener('click', (e) => { const f = e.target.closest('figure'); if (f && !d.open && f.querySelector('canvas')) open(f.querySelector('canvas')); });
   box.addEventListener('keydown', (e) => { if (e.target.matches('figure') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.target.click(); } });
 }
 

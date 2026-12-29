@@ -6,10 +6,9 @@
 <!--meta--><title>카드뉴스 생성기</title>
 <meta name="description" content="AI가 무엇을 보고 추천했는지 매주 캐내, 내 템플릿에 채운 인스타 카드뉴스로 만듭니다. 데이터 출처: GenRank.com"><!--/meta-->
 <link rel="icon" href="favicon.svg">
-<link rel="preload" href="fonts/PretendardVariable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="fonts/pretendard.css">
 <style>
 /* 첫 화면의 색, 글꼴, 여백, 배치. 나머지(편집기, 근거 글, 움직임)는 style.css에 있다 */
-@font-face { font-family: "Pretendard Variable"; src: url(fonts/PretendardVariable.woff2) format("woff2-variations"); font-weight: 45 920; font-display: swap; }
 :root {
   --ink: #1a1d1c;    /* 글자, 테두리, 검은 버튼 */
   --soft: #5b6663;   /* 설명 글 */
@@ -53,7 +52,7 @@ header .fact b { color: var(--ink); } header .fact small { font-size: 13px; whit
 .hrow button { flex: none !important; min-height: 44px; padding: 0 14px; font-size: 15px; }
 #templates { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
 #templates button { position: relative; height: auto; padding: 5px 5px 6px; border-color: var(--ink); font-size: clamp(13px, 3.6vw, 14px); line-height: 1.3; }
-#templates canvas { display: block; width: 100%; height: auto; aspect-ratio: 4/5; margin-bottom: 6px; }
+#templates canvas, #templates img { display: block; width: 100%; height: auto; aspect-ratio: 4/5; margin-bottom: 6px; }
 .stamp { position: absolute; left: 0; top: 0; width: 36px; height: 36px; border-radius: 50%; background: #fff url(favicon.svg) center/31px no-repeat; transform: rotate(-8deg); pointer-events: none; }
 /* 카드 5장: 옆으로 넘기고, 다음 카드가 살짝 보인다 */
 main { padding: 32px 0 24px; margin-top: 24px; background: var(--ground); }
@@ -63,7 +62,8 @@ main { padding: 32px 0 24px; margin-top: 24px; background: var(--ground); }
 #wait.bad { color: #7d0f20; }
 #cards { display: flex; gap: 20px; padding: 16px var(--pad) 26px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding: var(--pad); }
 #cards figure { flex: none; width: min(78vw, 400px); margin: 0; scroll-snap-align: start; }
-#cards canvas { display: block; width: 100%; height: auto; aspect-ratio: 4/5; background: #fff; box-shadow: 0 10px 24px rgba(26, 40, 35, .2); }
+#cards canvas, #cards img { display: block; width: 100%; height: auto; aspect-ratio: 4/5; background: #fff; box-shadow: 0 10px 24px rgba(26, 40, 35, .2); }
+#cards img { background: #d3deda; }
 .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 8px var(--pad); }
 .steps { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; counter-reset: s; }
 .btn { display: inline-flex; align-items: center; min-height: 46px; padding: 0 18px; border: 2px solid var(--ink); border-radius: 6px; background: #fff; text-decoration: none; }
@@ -109,14 +109,19 @@ main { padding: 32px 0 24px; margin-top: 24px; background: var(--ground); }
   <h1>카드뉴스 생성기</h1>
   <p class="who">일요일 밤, 올릴 카드뉴스를 아직 못 정했다면</p>
   <p>AI 추천의 근거를 캐내 인스타 카드로 만듭니다.</p>
-  <p class="fact">질문 339개, AI 6곳이 모두 함께 본 글 <b>0개</b> <small>12월 20일 주</small></p>
+  <p class="fact"><!--fact-->질문 339개, AI 6곳이 모두 함께 본 글 <b>0개</b> <small>12월 20일 주</small><!--/fact--></p>
 </header>
 
 <section id="now" aria-label="지금 만들 소재"><!--now--><!--/now--></section>
 
 <section id="tplBox" aria-labelledby="h-tpl">
   <div class="hrow"><h2 id="h-tpl">내 템플릿</h2><button id="tplCopy">디자인 고치기</button></div>
-  <div id="templates" role="radiogroup" aria-labelledby="h-tpl"></div>
+  <div id="templates" role="radiogroup" aria-labelledby="h-tpl"><!--thumbs-->
+    <button type="button" data-id="ballot" role="radio" aria-checked="true" tabindex="0"><img src="first/ballot.webp" width="240" height="300" alt="">투표용지</button>
+    <button type="button" data-id="magazine" role="radio" aria-checked="false" tabindex="-1"><img src="first/magazine.webp" width="240" height="300" alt="">매거진</button>
+    <button type="button" data-id="poster" role="radio" aria-checked="false" tabindex="-1"><img src="first/poster.webp" width="240" height="300" alt="">벽보</button>
+    <button type="button" data-id="chat" role="radio" aria-checked="false" tabindex="-1"><img src="first/chat.webp" width="240" height="300" alt="">대화창</button>
+  <!--/thumbs--></div>
   <label class="file" id="photoBtn" for="tplPhoto"><span>내 배경으로 만들기 <small>글자 뺀 그림 1장이나 5장</small></span><input type="file" id="tplPhoto" accept="image/png,image/jpeg,image/webp" multiple></label>
   <p id="photoNote" class="soft" role="status"></p>
   <div class="row" id="tplMine" hidden><button id="tplEdit">편집</button><button id="tplExport">파일로 저장</button><button id="tplDelete">삭제</button></div>
@@ -134,7 +139,7 @@ main { padding: 32px 0 24px; margin-top: 24px; background: var(--ground); }
 <main aria-label="카드 미리보기">
   <p id="question"><!--question--><!--/question--></p>
   <p id="wait" role="status">카드를 그리는 중입니다.</p>
-  <noscript><style>#wait{display:none}</style><p id="nojs">자바스크립트가 꺼져 있어 카드를 그릴 수 없습니다. 카드에 담긴 내용은 "이 카드의 근거 보기"를 누르면 글로 볼 수 있습니다.</p></noscript>
+  <noscript><style>#wait{display:none}</style><p id="nojs">자바스크립트가 꺼져 있어 카드를 새로 만들 수 없습니다. 카드에 담긴 내용은 "이 카드의 근거 보기"를 누르면 글로 볼 수 있습니다.</p></noscript>
   <script>
   // 카드가 늦게 열리거나 열리지 않을 때의 안내. app.js를 받지 못해도 나오도록 첫 HTML에 둔다. 그 뒤의 안내는 js/notice.js에 있다
   window.opening = {
@@ -147,21 +152,42 @@ main { padding: 32px 0 24px; margin-top: 24px; background: var(--ground); }
       const b = document.createElement('button'); b.type = 'button'; b.textContent = '다시 열기'; b.onclick = () => location.reload(); w.append(' ', b);
     },
     fail() { if (opening.ready()) opening.say(opening.failed, true); },
-    ready() { const first = !opening.done; opening.done = true; timers.forEach(clearTimeout); return first; }, // 첫 카드가 나오면 app.js가 부른다
+    ready() { const first = !opening.done; opening.done = true; timers.forEach(clearTimeout); const d = document.getElementById('done'); if (first && d) d.textContent = ''; return first; }, // 첫 카드가 나오면 app.js가 부른다
   };
   const timers = [
-    setTimeout(() => opening.say(opening.slow + (document.querySelector('#read summary') ? opening.read : '')), 5000),
+    setTimeout(() => (document.querySelector('#cards img') ? document.getElementById('done').textContent = opening.slow : opening.say(opening.slow + (document.querySelector('#read summary') ? opening.read : ''))), 5000), // 그림이 먼저 나와 있으면 카드를 밀지 않게 저장 버튼 옆에 적는다
     setTimeout(() => opening.say(opening.stuck, true), 30000),
   ];
   addEventListener('error', (e) => { if (e.error || e.target.localName === 'script') opening.fail(); }, true); // 프로그램 파일을 못 받았거나 도중에 멈췄을 때
   addEventListener('unhandledrejection', () => opening.fail());
   </script>
-  <div id="cards" tabindex="0" aria-label="카드, 옆으로 넘겨 보기"></div>
+  <div id="cards" tabindex="0" aria-label="카드, 옆으로 넘겨 보기"><!--first-->
+    <figure><img src="first/1.webp" width="800" height="1000" fetchpriority="high" alt="카드 1/5. 캡슐 커피 추천한 AI, 뭘 보고 골랐을까? 캡슐 커피 추천, 근거를 따라가 봤다"></figure>
+    <figure><img src="first/2.webp" width="800" height="1000" alt="카드 2/5. 네이버 AI 탭이 적은 근거. 링크 9개가 모두 네이버 쇼핑 상품. 먼저 꼽은 이름은 네스프레소 볼루토. &quot;네스프레소 오리지널 캡슐커피 볼루토 아르페지오 외&quot;. &quot;네스프레소 오리지널 캡슐커피 마일드 셀렉션(40캡슐)&quot;"></figure>
+    <figure><img src="first/3.webp" width="800" height="1000" alt="카드 3/5. 다른 AI도 쇼핑 상품을 봤을까? 네이버 AI 탭, 근거 9개 중 9개. GPT, 근거 3개 중 0개. Claude, 근거 5개 중 0개. Gemini, 근거 4개 중 0개"></figure>
+    <figure><img src="first/4.webp" width="800" height="1000" loading="lazy" alt="카드 4/5. 네이버 AI 탭의 실제 답변. 네스프레소 오리지널 머신을 쓰신다면 볼루토와 마일드 셀렉션을 추천해요. 볼루토는 아메리카노용이고, 마일드 셀렉션은 여러 맛을 골라 마실 수 있는 구성입니다."></figure>
+    <figure><img src="first/5.webp" width="800" height="1000" loading="lazy" alt="카드 5/5. 여러분은 무엇을 보고 고르나요? 댓글로 알려 주세요"></figure>
+  <!--/first--></div>
+  <template id="ahead"><!--ahead--><link rel="modulepreload" href="js/facts.js"><link rel="modulepreload" href="js/trace.js"><link rel="modulepreload" href="js/change.js"><link rel="modulepreload" href="js/official.js"><link rel="modulepreload" href="js/official-data.js"><link rel="modulepreload" href="js/copy.js"><link rel="modulepreload" href="js/scene.js"><link rel="modulepreload" href="js/comfy.js"><link rel="modulepreload" href="js/relay.js"><link rel="modulepreload" href="js/templates.js"><link rel="modulepreload" href="js/story.js"><link rel="modulepreload" href="js/render.js"><link rel="modulepreload" href="js/editor.js"><link rel="modulepreload" href="js/motion.js"><link rel="modulepreload" href="js/backdrop.js"><link rel="modulepreload" href="js/store.js"><link rel="modulepreload" href="js/inbox.js"><link rel="modulepreload" href="js/pick.js"><link rel="modulepreload" href="js/read.js"><link rel="modulepreload" href="js/notice.js"><link rel="preload" href="data/questions.json" as="fetch" crossorigin><link rel="preload" href="examples/examples.json" as="fetch" crossorigin><link rel="preload" href="pictures/list.json" as="fetch" crossorigin><link rel="preload" href="api/changes" as="fetch" crossorigin><!--/ahead--></template>
+  <script>
+  // 위의 카드 5장은 미리 그려 둔 그림이다. 프로그램과 글꼴을 다 받으면 app.js가 진짜 카드로 바꾼다
+  (() => {
+    const cards = document.getElementById('cards'); let s = {}; try { s = JSON.parse(localStorage.getItem('cardnews:v1')) || {}; } catch { /* 고른 것이 없는 것으로 본다 */ }
+    // 다른 템플릿이나 색, 계정 이름을 골라 둔 사람에게는 맞지 않는 그림이라 뺀다
+    if (location.pathname !== '/' || (s.tpl || 'ballot') !== 'ballot' || s.account || Object.keys(s.accents || {}).length) { cards.replaceChildren(); document.querySelectorAll('#templates img').forEach((i) => i.replaceWith(document.createElement('canvas'))); }
+    // 프로그램 파일을 줄줄이 기다리지 않고 한꺼번에 미리 받는다. 첫 카드 그림이 먼저 오도록 그 뒤에 시작한다
+    const seen = [...cards.querySelectorAll('img')].slice(0, 3); // 큰 화면에서 한눈에 보이는 장수
+    Promise.all(seen.map((i) => i.complete || new Promise((ok) => { i.onload = i.onerror = ok; }))).then(() => document.head.append(document.getElementById('ahead').content));
+    if (!seen.length) return;
+    document.getElementById('wait').hidden = true;
+    Object.assign(opening, { slow: '인터넷이 느려 저장과 제작을 준비하는 중입니다.', stuck: '30초가 지나도 저장과 제작이 준비되지 않습니다. 인터넷 연결을 확인하고 다시 열어 주세요.', failed: '저장과 제작을 준비하지 못했습니다. 인터넷 연결을 확인하고 다시 열어 주세요.' });
+  })();
+  </script>
   <div class="bar">
     <ol class="steps" aria-label="올리는 순서"><li><button id="save" class="main">카드 저장</button></li><li><button id="caption">게시글 문구 복사</button></li><li><a class="btn" href="https://www.instagram.com/" target="_blank" rel="noopener">인스타그램 열기</a></li></ol>
     <span id="done" role="status"></span>
   </div>
-  <div id="pcBar" aria-label="PC의 로컬 AI" role="group" hidden><p id="pcState" role="status"></p><button id="pcMake" class="main">PC의 AI로 새로 만들기</button><button id="pcOff">연결 끊기</button></div>
+  <div id="pcBar" aria-label="PC의 로컬 AI" role="group" hidden><div class="say"><span class="pet" aria-hidden="true" hidden></span><p id="pcState" role="status"></p></div><button id="pcMake" class="main">PC의 AI로 새로 만들기</button><button id="pcOff">연결 끊기</button></div>
   <p class="src" id="src"><!--source-->출처: GenRank.com. AI의 답변을 모은 것이며 특정 브랜드를 추천하지 않습니다.<!--/source--></p>
 </main>
 
@@ -213,7 +239,7 @@ main { padding: 32px 0 24px; margin-top: 24px; background: var(--ground); }
         </div>
       </div>
       <div id="picNav" class="row" role="group" aria-label="만든 그림 넘겨 보기" hidden><button type="button" id="picPrev">이전 그림</button><span id="picNo" role="status"></span><button type="button" id="picNext">다음 그림</button></div>
-      <p id="status" role="status"></p>
+      <div class="say"><span class="pet" aria-hidden="true" hidden></span><p id="status" role="status"></p></div>
     </div>
 
     <label for="title">표지 제목 <textarea id="title" rows="2" maxlength="60"></textarea></label>

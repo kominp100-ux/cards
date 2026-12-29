@@ -1,5 +1,5 @@
 // 템플릿 편집기: 칸을 끌어서 놓고, 장마다 배경을 정한다. AI를 쓰지 않는다.
-import { renderPage, loadBg, W, H } from './render.js';
+import { renderPage, loadBg, letters, W, H } from './render.js';
 import { SAY, sayOf } from './story.js';
 import { SLOTS, newSlot, newPage, copyPage, slotName, isSource, inkSet } from './templates.js';
 import { grow, move, enter, glide, sortRow, toast, hush } from './motion.js';
@@ -21,7 +21,7 @@ const stay = (e) => { if (JSON.stringify({ ...T, name: $('edName').value.trim() 
 const close = (v) => { if (!finish) return; removeEventListener('beforeunload', stay); const f = finish; finish = null; hush(); f(v); back(() => box.close()); };
 const tryClose = () => { T.name = $('edName').value.trim() || T.name; if (JSON.stringify(T) === first || confirm('저장하지 않고 나갈까요? 바꾼 내용이 사라집니다.')) close(null); };
 
-function paint() { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (!finish) return; renderPage($('edCanvas'), T, T.accent, pg, data()); const c = $('edPages').children[pg]?.querySelector('canvas'); if (c) renderPage(c, T, T.accent, pg, data(), .12); }); }
+function paint() { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (!finish) return; renderPage($('edCanvas'), T, T.accent, pg, data()); const c = $('edPages').children[pg]?.querySelector('canvas'); if (c) renderPage(c, T, T.accent, pg, data(), .12); letters()?.then((ok) => { if (!ok || !finish) return; [...$('edPages').children].forEach((b, i) => renderPage(b.querySelector('canvas'), T, T.accent, i, data(), .12)); paint(); }); }); } // 새 글자의 글꼴이 오면 다시 그린다
 function place(n, e) { n.style.left = e.x / W * 100 + '%'; n.style.top = e.y / H * 100 + '%'; n.style.width = e.w / W * 100 + '%'; n.style.height = e.h / H * 100 + '%'; n.classList.toggle('low', e.y > 60); }
 function overlay() {
   $('edOver').replaceChildren(...page().els.map((e) => {

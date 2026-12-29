@@ -39,7 +39,7 @@ export class Host {
     this.show({ state: 'work', kind });
     try { if (!this.ai.base && (await this.ai.connect()).state !== 'ok') throw new Error('PC의 로컬 AI가 꺼져 있습니다. PC에서 켜고 "연결하기"를 눌러 주세요.'); j.end = { t: 'done', id, v: kind === 'text' ? await this.ai.text(prompt, system, tick) : await jpeg(await this.ai.image(prompt, tick)) }; }
     catch (e) { j.end = { t: 'fail', id, why: e instanceof TypeError ? (this.ai.base = null, 'PC의 로컬 AI가 꺼졌습니다. PC에서 다시 켜고 "연결하기"를 눌러 주세요.') : e.name === 'TimeoutError' ? 'PC의 로컬 AI가 1분 동안 응답하지 않습니다.' : e.message }; }
-    this.say({ ...j.end, to: j.to }); this.show({ state: 'idle' });
+    this.say({ ...j.end, to: j.to }); this.show({ state: 'idle', why: j.end.why });
   }
   stop(forget = true) { if (!this.on) return; this.on = false; if (forget) { this.say({ t: 'bye' }); write({}); } this.ws?.close(); this.unlock?.(); this.wake?.release().catch(() => {}); document.removeEventListener('visibilitychange', this.awake); }
 }

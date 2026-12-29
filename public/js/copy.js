@@ -1,6 +1,6 @@
 // 문구: 로컬 AI에게 줄 주문서, 결과 검사, AI가 없을 때 쓰는 기본 문장
-import { changeTitle, changeSub } from './change.js';
-import { coverTitle, traceSub, traceLine, noteOf } from './trace.js';
+import { changeTitle, changeSub, iga } from './change.js';
+import { coverTitle, traceSub, traceLine, noteOf, coversOf, subsOf } from './trace.js';
 export function baseCopy(f) {
   if (f.trace) return { title: coverTitle(f.trace, f.topic), sub: traceSub(f.trace, f.topic), image: f.thing?.[0] || '' };
   if (f.change) return { title: changeTitle(f.change), sub: changeSub(f.change), image: f.thing?.[0] || '' };
@@ -9,12 +9,25 @@ export function baseCopy(f) {
   return { title, sub: `${f.topic}, AI ${f.M}곳에 물어봤다`, image: f.thing?.[0] || '' };
 }
 
+// 코드가 쓰는 문구들. 센 숫자와 이름은 같고 말만 다르다. 맨 앞은 baseCopy와 같다
+function ready(f) {
+  const b = baseCopy(f), c = f.change, t = f.topic, L = f.leader, M = f.M, V = f.leaderVotes, at = f.tie ? '첫 답에' : '첫 답이';
+  if (f.trace) return [coversOf(f.trace, t), subsOf(f.trace, t)];
+  if (c) return [[b.title, `이번 주는 ${c.to},\n${c.kind === 'lead' ? '지난주는' : '지난 3주는'} ${c.from}`, c.kind === 'lead' ? `가장 많이 꼽힌 이름,\n이번 주는 ${c.to}` : `${c.ai}의 바뀐 답,\n이번 주는 ${c.to}`], [b.sub, `${t}, 지난주 답과 견줘 봤다`, `${t}, 주마다 답을 모아 봤다`]];
+  return [f.kind === 'all' ? [b.title, `AI ${M}곳에 물었더니,\n${at} 모두 ${L}`, `${t},\nAI ${M}곳 모두 ${L}`] : f.kind === 'most' ? [b.title, `먼저 꼽힌 이름 ${L},\nAI ${M}곳 중 ${V}곳`, `AI ${V}곳은 ${L},\n나머지 ${M - V}곳은 달랐다`] : [b.title, `AI ${M}곳에 물었더니,\n첫 답이 갈렸다`, `${t},\nAI끼리도 답이 갈렸다`], [b.sub, `${t}, 첫 답만 모아 봤다`, `${t}, AI의 답을 나란히 놓아 봤다`]];
+}
+// 지금 것 다음 차례의 문구. 이미 쓴 제목(seen)은 다 쓸 때까지 건너뛴다
+export function nextCopy(f, now, seen = []) {
+  const [t, s] = ready(f), at = (l, x, i = 1) => l[(l.indexOf(x) + i) % l.length], order = t.map((_, i) => at(t, now.title, i + 1)).filter((x) => x !== now.title);
+  return { title: order.find((x) => !seen.includes(x)) || order[0], sub: at(s, now.sub) };
+}
+
 export function factLine(f) {
-  const o = f.others.map((x) => `${x.ai}는 ${x.brands.join(', ')}`).join(', ');
-  const s = f.kind === 'all' ? `AI ${f.M}곳 모두 첫 번째 답에 ${f.leader}가 있었다.`
-    : f.kind === 'most' ? `AI ${f.M}곳 중 ${f.leaderVotes}곳의 첫 번째 답에 ${f.leader}가 있었다. ${o}였다.`
-    : f.leaderVotes === 1 ? `AI ${f.M}곳의 첫 번째 답이 모두 달랐다. ${f.firsts.map((x) => `${x.ai}는 ${x.brands[0]}`).join(', ')}였다.`
-    : `AI ${f.M}곳의 첫 번째 답이 갈렸다. 첫 번째 답에 ${f.leader}가 나온 곳은 ${f.leaderVotes}곳이다. ${o}였다.`;
+  const was = (s) => (iga(s).endsWith('이') ? `${s}이었다` : `${s}였다`), L = iga(f.leader), nun = (s) => s + (iga(s).endsWith('이') ? '은' : '는'), o = f.others.map((x) => `${nun(x.ai)} ${x.brands.join(', ')}`).join(', '); // 조사가 틀리면 AI가 그대로 따라 쓴다
+  const s = f.kind === 'all' ? `AI ${f.M}곳 모두 첫 번째 답에 ${L} 있었다.`
+    : f.kind === 'most' ? `AI ${f.M}곳 중 ${f.leaderVotes}곳의 첫 번째 답에 ${L} 있었다. ${was(o)}.`
+    : f.leaderVotes === 1 ? `AI ${f.M}곳의 첫 번째 답이 모두 달랐다. ${f.firsts.map((x) => `${nun(x.ai)} ${x.brands[0]}`).join(', ')}.`
+    : `AI ${f.M}곳의 첫 번째 답이 갈렸다. 첫 번째 답에 ${L} 나온 곳은 ${f.leaderVotes}곳이다. ${was(o)}.`;
   return `질문은 "${f.question}". ${s}`;
 }
 
@@ -54,6 +67,7 @@ function check(raw, f) {
     for (const n of [...f.names, ...f.firsts.map((x) => x.ai)]) s = s.replace(new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), n); return s.trim();
   };
   title = fix(title); sub = fix(sub);
+  for (const n of f.names) if ([`${n}가`, `${n}이`, `${n}는`, `${n}은`].includes(title.slice(title.lastIndexOf(n)))) title = title.slice(0, -1); // 이름 뒤에서 말이 끊기면 남은 조사를 뗀다
   const ko = title + ' ' + sub;
   if (/[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\ufffd]/.test(ko)) return { error: '한자나 깨진 글자가 섞임' };
   if (title.length > 32 || sub.length > 48) return { error: '문구가 너무 김' };
@@ -81,6 +95,7 @@ function check(raw, f) {
     if (b && n && n !== votes[b]) return { error: `${b}는 ${n}곳이 아니라 ${votes[b]}곳` };
     if (b) for (const x of f.firsts) if (part.includes(x.ai) && !x.brands.includes(b)) return { error: `${x.ai}의 첫 답은 ${b}가 아님` };
   }
+  if (/(두|세|네|다섯|여섯|둘째|셋째) ?번째/.test(own)) return { error: '첫 번째 답이 아닌 것을 말함' };
   if (/네이버|구글/.test(rest)) return { error: 'AI 이름이 정확하지 않음' };
   return { title, sub };
 }
@@ -88,6 +103,7 @@ function check(raw, f) {
 export function caption(f, title, week, hasImage) {
   const list = f.firsts.map((x) => `· ${x.ai}: ${x.brands.join(', ')}`).join('\n');
   const tag = (s) => '#' + s.replace(/[^0-9A-Za-z가-힣]/g, '');
+  if (f.trace?.kind === 'official') { const t = f.trace; return `${title.replace(/\n/g, ' ')}\n\n"${f.question}"라고 AI ${f.M}곳에 묻고, 먼저 꼽은 이름을 ${t.by} 자료에서 찾아봤습니다.\n${t.line}.\n${t.facts.map((x) => `· ${x}`).join('\n')}\n\n${t.more}\n${t.per.map((x) => `· ${x.name} ${x.v}`).join('\n')}\n\n${t.note}\n\n출처: GenRank.com (${week}), ${t.src}${hasImage ? '\n그림은 AI로 만들었습니다.' : ''}\n\n${[f.topic, t.brand, 'AI추천', '카드뉴스', 'GenRank'].map(tag).join(' ')}`; }
   if (f.trace) { const t = f.trace; return `${title.replace(/\n/g, ' ')}\n\n"${f.question}"라고 AI ${f.M}곳에 묻고, 답에 적힌 근거를 따라가 봤습니다.\n${traceLine(t)}.${t.kind === 'shop' ? `\n· 먼저 꼽은 이름: ${t.brand}${t.per.slice(1).some((x) => x.n) ? '' : `\n· 다른 AI ${t.per.length - 1}곳이 적은 근거 ${t.per.slice(1).reduce((s, x) => s + x.of, 0)}개에는 네이버 쇼핑 상품이 없었다`}` : t.kind === 'same' ? `\n· 글 제목: ${t.t}\n· 근거로 든 AI: ${t.ais.join(', ')}` : ['old', 'ad', 'own'].includes(t.kind) ? `\n· 올라온 곳: ${t.d}${t.t === t.d ? '' : `\n· 글 제목: ${t.t}`}` : ''}\n\nAI ${f.M}곳이 적은 근거 ${t.total}개\n${t.kinds.slice(0, 5).map((k) => `· ${k.name} ${k.n}개`).join('\n')}\n\n${noteOf(t)}\n\n출처: GenRank.com (${week})${hasImage ? '\n그림은 AI로 만들었습니다.' : ''}\n\n${[f.topic, 'AI추천', 'AI', '카드뉴스', 'GenRank'].map(tag).join(' ')}`; }
   return `${title}\n\n"${f.question}"라고 AI ${f.M}곳에 물었습니다. 각 AI가 가장 먼저 꼽은 답입니다.\n\n${list}\n\n최근 4주 답변 ${f.total}개에서 가장 자주 나온 이름은 ${f.most.join(', ')}(${f.most.length > 1 ? '각 ' : ''}${f.top[0].n}번)입니다.\n\n출처: GenRank.com (${week})${hasImage ? '\n그림은 AI로 만들었습니다.' : ''}\n\n${[f.topic, f.leader, 'AI', '카드뉴스', 'GenRank'].map(tag).join(' ')}`;
 }

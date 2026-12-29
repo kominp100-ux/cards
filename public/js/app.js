@@ -1,10 +1,10 @@
 import { computeFacts, weekLabel } from './facts.js';
-import { baseCopy, promptFor, SYSTEM, parseCopy, caption } from './copy.js';
+import { baseCopy, promptFor, SYSTEM, parseCopy, caption, nextCopy } from './copy.js';
 import { imagePrompt, planScenes } from './scene.js';
 import { LocalAI } from './comfy.js';
 import { Host, RemoteAI, paired } from './relay.js';
 import { TEMPLATES, copyTemplate, blankTemplate, cleanTemplate } from './templates.js';
-import { renderPage, loadBg } from './render.js';
+import { renderPage, loadBg, letters } from './render.js';
 import { openEditor } from './editor.js';
 import { fromBackdrops } from './backdrop.js';
 import { allTemplates, putTemplate, removeTemplate } from './store.js';
@@ -62,20 +62,23 @@ const work = (slug = S.slug, mode = modeOf(slug)) => (S.work[slug + mode] ??= ((
     return w;
   }
   const w = { ...base, ...(ex && (facts[slug].trace ? { image: ex.image } : { title: ex.title, sub: ex.sub, image: ex.image })), img: null };
-  if (ex) Promise.all([loadImg(`examples/${slug}.jpg`), fillMore(`${slug}.jpg`, w.more)]).then(([i]) => { w.img = i; if (w === work()) draw(); }).catch(() => {});
+  if (ex) w.got = Promise.all([loadImg(`examples/${slug}.jpg`), fillMore(`${slug}.jpg`, w.more)]).then(([i]) => { w.img = i; if (w === work()) draw(); }).catch(() => {});
   return w;
 })());
 const story = () => { const s = storyOf(facts[S.slug]), ed = work().edits; for (const k in s) Object.assign(s[k], ed[k]); return s; };
 const data = () => ({ facts: facts[S.slug], story: story(), ...work(), week: weekLabel(facts[S.slug].week), account: S.account });
 
-let raf; const draw = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(drawNow); };
+// 카드에 쓸 글자의 글꼴 조각을 다 받았으면 null. 화면 밖의 작은 판에 먼저 그려 어떤 글자가 필요한지 안다
+const scratch = document.createElement('canvas'), need = () => { const d = data(); tpl().pages.forEach((_, i) => renderPage(scratch, tpl(), accent(), i, d, .05)); return letters(); };
+let raf, asked = 0; const draw = () => { const me = ++asked; cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { const p = need(); if (!p) return drawNow(); Promise.race([p, new Promise((r) => setTimeout(r, 1500))]).then(() => { if (me === asked) drawNow(); }); }); };
 function drawNow() {
-  const d = data(), n = tpl().pages.length, box = $('cards');
+  const d = data(), n = tpl().pages.length, box = $('cards'); if (box.querySelector('img')) box.replaceChildren(); if ($('templates').querySelector('img')) showTemplates(); // 미리 그려 둔 그림을 진짜 카드로 바꾼다
   while (box.children.length > n) box.lastChild.remove();
   while (box.children.length < n) { const g = document.createElement('figure'), c = document.createElement('canvas'); g.tabIndex = 0; g.role = 'button'; g.ariaLabel = `카드 ${box.children.length + 1} 크게 보기`; c.role = 'img'; c.ariaLabel = `카드 ${box.children.length + 1}`; g.append(c); box.append(g); }
   box.querySelectorAll('canvas').forEach((cv, i) => renderPage(cv, tpl(), accent(), i, d));
   document.querySelectorAll('#templates button').forEach((b, i) => { const t = list()[i]; b.setAttribute('aria-checked', t === tpl()); b.tabIndex = t === tpl() ? 0 : -1; renderPage(b.firstChild, t, accentOf(t), 0, d, .3); });
   $('save').textContent = `카드 ${n}장 저장`; $('tplMine').hidden = !tpl().custom; stamp($('templates'));
+  letters()?.then((ok) => { if (ok) draw(); }); // 기다리다 먼저 그렸으면 글꼴이 온 뒤에 다시 그린다
 }
 // 고른 소재를 주소에 적어, 새로고침하거나 링크를 보내도 같은 소재가 열리게 한다
 let opened = false;
@@ -115,7 +118,7 @@ function showShots() {
 
 for (const q of questions) { const b = document.createElement('button'); b.type = 'button'; b.role = 'radio'; b.dataset.slug = q.slug; b.textContent = q.topic; b.onclick = () => { S.slug = q.slug; sync(); top(); slide($('cards')); }; $('topics').append(b); }
 function showTemplates() { move(() => [...$('templates').querySelectorAll('button')], (e) => e.dataset.id, () => $('templates').replaceChildren(...list().map((t) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.id = t.id; b.role = 'radio'; b.append(document.createElement('canvas'), t.name); b.onclick = () => { const d = Math.sign(list().indexOf(t) - list().indexOf(tpl())); S.tpl = t.id; keep(); sync(); $('cards').scrollTo({ left: 0 }); if (d) slide($('cards'), d); }; return b; }))); }
-showTemplates();
+if (!$('templates').querySelector('img')) showTemplates(); // 미리 그려 둔 그림이 있으면 진짜 카드와 함께 바꾼다
 
 // --- 내 템플릿 ---
 async function store(t) {
@@ -142,7 +145,9 @@ for (const [id, k] of [['title', 'title'], ['sub', 'sub'], ['scene', 'image']]) 
 document.querySelectorAll('[name=mode]').forEach((r) => { r.onchange = () => { S.mode = r.value; sync(); }; });
 
 // --- 로컬 AI ---
-const say = (m, bad) => { for (const id of remote ? ['status', 'pcState'] : ['status']) { $(id).textContent = m; $(id).classList.toggle('bad', !!bad); } };
+// 고양이의 자세. 글과 어긋나지 않게 say 하나에서 함께 바꾼다. 따로 정하지 않으면 안 될 때는 갸우뚱하고, 나머지 안내에서는 나오지 않는다. null이면 하던 자세를 그대로 둔다
+let cat; const pose = (p) => { if (cat || p) (cat ??= import('./cat.js')).then((m) => m.pose(p)).catch(() => { cat = null; }); };
+const say = (m, bad, p = bad ? 'fail' : '') => { if (p !== null) pose(p); for (const id of remote ? ['status', 'pcState'] : ['status']) { $(id).textContent = m; $(id).classList.toggle('bad', !!bad); } };
 const stay = (e) => e.preventDefault(); // 만드는 중에 창을 닫으려 하면 브라우저가 한 번 묻는다
 const lock = (on) => { S.busy = on; (on ? addEventListener : removeEventListener)('beforeunload', stay); for (const id of ['connect', 'both', 'copyOnly', 'imgOnly', 'pcMake']) $(id).disabled = on; picNav(); };
 function picNav() {
@@ -152,35 +157,47 @@ function picNav() {
 const turn = (d) => async () => { if (S.busy) return; const slug = S.slug, w = work(slug, 'local'), n = w.at + d; if (!w.pics[n]) return; try { await openPic(w, n); } catch { return say('그림을 불러오지 못했습니다.', true); } if (S.slug === slug) { sync(); slide($('cards'), d); } await inbox.save(slug, w); };
 $('picPrev').onclick = turn(-1); $('picNext').onclick = turn(1);
 $('connect').onclick = async () => {
-  lock(true); say('찾는 중입니다. 브라우저가 물으면 허용을 눌러 주세요.');
+  lock(true); say('찾는 중입니다. 브라우저가 물으면 허용을 눌러 주세요.', false, 'connect');
   const r = await ai.connect().catch((e) => ({ state: 'error', e })); lock(false);
-  $('offline').hidden = r.state === 'ok'; $('online').hidden = r.state !== 'ok'; $('share').hidden = r.state !== 'ok' && !host.on;
-  if (r.state === 'ok') return say(`연결됐습니다. ${r.gpu}`);
+  aiIs(r.state === 'ok'); $('share').hidden = r.state !== 'ok' && !host.on;
+  if (r.state === 'ok') return say(`연결됐습니다. ${r.gpu}`, false, 'done');
   const perm = await navigator.permissions?.query({ name: 'loopback-network' }).catch(() => navigator.permissions.query({ name: 'local-network-access' })).catch(() => null);
   say(perm?.state === 'denied' ? '브라우저에서 이 사이트의 로컬 네트워크 접근이 차단돼 있습니다. 주소창 왼쪽 아이콘을 눌러 허용으로 바꿔 주세요.'
     : r.state === 'blocked' ? 'ComfyUI는 켜져 있지만 이 사이트의 접속을 막고 있습니다. 위의 "로컬 AI 켜기 파일"로 켜 주세요.'
     : r.state === 'models' ? `필요한 것이 없습니다: ${r.missing.join(', ')}. "로컬 AI 켜기 파일"을 실행하면 받을 수 있습니다.`
     : '켜져 있는 로컬 AI를 찾지 못했습니다. "로컬 AI 켜기 파일"을 먼저 실행해 주세요.', true);
 };
-// 폰에서도 쓰기 (PC 쪽)
+// 폰에서도 쓰기 (PC 쪽). 어디가 끊겼는지 나눠 알린다: 이 PC의 인터넷, 사이트 서버, 로컬 AI
+let link = {}, aiOff = false;
+const shareSay = () => { $('shareState').textContent = link.state === 'retry' ? (navigator.onLine ? '사이트 서버와 이어지지 않아 다시 연결하는 중입니다.' : '인터넷이 끊겨 다시 연결하는 중입니다.') : link.state === 'moved' ? '' : aiOff ? '로컬 AI가 꺼져 있습니다. 켜면 폰에서 쓸 수 있습니다.' : link.phones ? `폰 ${link.phones}대가 연결됐습니다.` : '폰을 기다리는 중입니다.'; };
+const aiIs = (on) => { aiOff = !on; $('offline').hidden = on; $('online').hidden = !on; shareSay(); };
+const alive = () => ai.get('/system_stats').then(() => true, (e) => !(e instanceof TypeError)); // 느린 것은 꺼진 것으로 보지 않는다
 const host = remote ? null : new Host(ai, (s) => {
-  if (s.state === 'work') return say(s.kind === 'text' ? '폰에서 시킨 문구를 쓰는 중입니다.' : '폰에서 시킨 그림을 그리는 중입니다.');
-  if (s.state === 'idle') return S.busy || say('폰에서 시킨 것을 만들어 보냈습니다.');
+  if (s.state === 'work') return say(s.kind === 'text' ? '폰에서 시킨 문구를 쓰는 중입니다.' : '폰에서 시킨 그림을 그리는 중입니다.', false, s.kind === 'text' ? 'write' : 'paint');
+  if (s.state === 'idle') { if (!ai.base) aiIs(false); return S.busy || (s.why ? say(s.why, true) : say('폰에서 시킨 것을 만들어 보냈습니다.', false, 'done')); }
   $('shareBox').hidden = !host.on; $('shareOn').hidden = host.on; if (host.on) $('share').hidden = false;
-  $('shareState').textContent = s.state === 'retry' ? '인터넷이 끊겨 다시 연결하는 중입니다.' : s.state === 'moved' ? '' : s.phones ? `폰 ${s.phones}대가 연결됐습니다.` : '폰을 기다리는 중입니다.';
+  link = s; shareSay();
   if (s.state === 'moved') say('다른 창에서 폰을 연결했습니다. 이 창에서 쓰려면 "폰에서도 쓰기"를 다시 누르세요.');
 });
-async function share() {
-  host.start(); const { default: qr } = await import('./qrcode.js'), q = qr(0, 'M'); q.addData(host.link); q.make();
+async function share(auto) {
+  // 폰과 PC를 잇는 길(/relay)은 배포한 사이트에만 있다. 개발 서버의 주소(localhost)는 폰에서 열 수도 없다
+  const road = await fetch('/relay').then((r) => r.status, () => 0);
+  if (road === 404) return auto || say('지금 보는 주소는 이 PC에서만 열려서 폰을 연결할 수 없습니다. 폰 연결은 공개된 사이트에서 써 주세요.', true);
+  if (!auto && !road) return say(navigator.onLine ? '사이트 서버와 이어지지 않습니다. 잠시 뒤 다시 눌러 주세요.' : '인터넷이 끊겨 있습니다. 연결한 뒤 다시 눌러 주세요.', true);
+  if (!auto && !(ai.base && await alive())) { aiIs(false); return say('로컬 AI가 꺼져 있습니다. 켜고 "연결하기"를 누른 뒤에 폰을 연결해 주세요.', true); }
+  const { default: qr } = await import('./qrcode.js'); host.start(); const q = qr(0, 'M'); q.addData(host.link); q.make();
   const n = q.getModuleCount(), k = 8, m = 4, c = $('qr'), x = c.getContext('2d'); c.width = c.height = (n + m * 2) * k; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#000';
   for (let r = 0; r < n; r++) for (let i = 0; i < n; i++) if (q.isDark(r, i)) x.fillRect((i + m) * k, (r + m) * k, k, k);
 }
-$('shareOn').onclick = share; $('shareOff').onclick = () => { host.stop(); $('shareBox').hidden = true; $('shareOn').hidden = false; say('폰 연결을 끊었습니다. 전에 찍은 QR은 더 쓸 수 없습니다.'); };
+let asking = false; setInterval(async () => { // 폰을 이어 둔 동안 로컬 AI가 꺼지거나 다시 켜지면 화면에도 알린다
+  if (!host?.on || S.busy || asking) return; asking = true; const on = ai.base ? await alive() : (await ai.connect().catch(() => ({}))).state === 'ok'; asking = false; if (host.on && !S.busy && on === aiOff) aiIs(on);
+}, 10000);
+$('shareOn').onclick = () => share().catch(() => say('QR을 만들지 못했습니다. 새로고침한 뒤 다시 눌러 주세요.', true)); $('shareOff').onclick = () => { host.stop(); $('shareBox').hidden = true; $('shareOn').hidden = false; say('폰 연결을 끊었습니다. 전에 찍은 QR은 더 쓸 수 없습니다.'); };
 // PC의 AI로 만들기 (폰 쪽)
 function pcShow(s) {
   const on = s === 'on', over = s === 'over'; $('pcBar').hidden = false; $('online').hidden = !on; $('offline').hidden = true; $('pcMake').hidden = !on; $('pcOff').hidden = over;
-  if (S.busy && !over) return on || say('PC와 끊겨 다시 잇는 중입니다. 이어지면 계속합니다.');
-  say(on ? 'PC와 연결됐습니다. 마음에 드는 소재를 고르고 누르세요.' : over ? 'PC와 연결이 끊겼습니다. 다시 쓰려면 PC 화면의 QR을 찍어 주세요.' : s === 'pcoff' ? 'PC를 기다리는 중입니다. PC에서 이 사이트를 열어 두세요.' : s === 'full' ? '폰은 3대까지 연결할 수 있습니다. 다른 폰에서 연결을 끊어 주세요.' : 'PC와 다시 연결하는 중입니다.', over || s === 'full');
+  if (S.busy && !over) return on || say('PC와 끊겨 다시 잇는 중입니다. 이어지면 계속합니다.', false, 'connect');
+  say(on ? 'PC와 연결됐습니다. 마음에 드는 소재를 고르고 누르세요.' : over ? 'PC와 연결이 끊겼습니다. 다시 쓰려면 PC 화면의 QR을 찍어 주세요.' : s === 'pcoff' ? 'PC를 기다리는 중입니다. PC에서 이 사이트를 열어 두세요.' : s === 'full' ? '폰은 3대까지 연결할 수 있습니다. 다른 폰에서 연결을 끊어 주세요.' : 'PC와 다시 연결하는 중입니다.', over || s === 'full', on ? 'done' : over || s === 'full' ? 'fail' : 'connect');
 }
 $('pcMake').onclick = () => { if (modeOf(S.slug) !== 'local') { document.querySelector('[name=mode][value=local]').checked = true; S.mode = 'local'; sync(); } $('both').click(); };
 $('pcOff').onclick = () => { remote.stop(); location.reload(); };
@@ -194,21 +211,22 @@ async function plan(f, w, pics) {
   const same = old.v === PLAN && old.of === w.image && !!w.image.trim(), have = {};
   for (const n of [2, 3, 4]) if (old[n]?.trim() && (same || own[n])) have[n] = old[n];
   if (!same || pics.some((n) => n > 1 && !have[n])) {
-    say('장마다 그릴 장면을 정하는 중');
+    say('장마다 그릴 장면을 정하는 중', false, 'write');
     const got = await planScenes((p, sys) => ai.text(p, sys), { topic: f.topic, slug: f.slug, idea: scenes?.[f.slug] || w.image.trim(), own: same || own[1] ? w.image.trim() : '', names: f.names, pics, have }); w.image = got[1]; Object.assign(have, got);
   }
   w.shots = { 2: have[2], 3: have[3], 4: have[4], own, of: w.image, v: PLAN }; if (w === work()) sync();
 }
-async function makeCopy(slug, w) {
-  const f = facts[slug], base = baseCopy(f); let r, half = null;
-  if (f.trace) { w.title = base.title; w.sub = base.sub; if (w === work()) sync(); return ''; } // 근거 소재의 제목은 센 숫자를 그대로 써야 해서 코드가 쓴다
-  for (let i = 1; i <= 5; i++) {
-    r = parseCopy(await ai.text(promptFor(f), SYSTEM, (s) => say(`문구를 쓰는 중 (${i}번째 시도, ${s}초)`)), f, base);
-    half ??= r.half; if (i === 5 && r.error && half) r = half; // 제목만 쓸 만했으면 보조 문장만 기본으로 채운다
-    if (!r.error) { Object.assign(w, r); if (w === work()) sync(); return ''; }
+async function makeCopy(slug, w, first) { // first: 카드를 처음 만드는 중이면 원래 문구에서 시작한다
+  const f = facts[slug], base = baseCopy(f), seen = first ? [] : (w.seen ||= []), put = (c, note = '') => { Object.assign(w, c); (w.seen ||= []).push(c.title); if (w === work()) sync(); return note; }; let r, half = null, again = 0; if (!first) seen.push(w.title);
+  if (f.trace) return put(first ? { title: base.title, sub: base.sub } : nextCopy(f, w, seen)); // 근거 소재의 제목은 센 숫자를 그대로 써야 해서 코드가 쓴다. 누를 때마다 다른 문구로 바꾼다
+  for (let i = 1; i <= 5 && again < 2 && !(half && i > 3); i++) {
+    r = parseCopy(await ai.text(promptFor(f), SYSTEM, (s) => say(`문구를 쓰는 중 (${i}번째 시도, ${s}초)`, false, 'write')), f, base);
+    if (r.half && !seen.includes(r.half.title)) half ??= r.half;
+    if (r.error) continue; if (seen.includes(r.title)) { again++; continue; } // 이미 쓴 제목이면 한 번 더 쓰게 한다
+    return put({ title: r.title, sub: r.sub });
   }
-  if (w === work()) sync();
-  return `AI 문구가 검사를 통과하지 못해 기본 문구를 넣었습니다 (${r.error}). `;
+  if (half) return put({ title: half.title, sub: half.sub }); // 제목만 쓸 만했으면 보조 문장만 기본으로 채운다
+  return put(nextCopy(f, w, seen), `AI가 ${again ? '이미 쓴 제목을 또 써서' : '쓴 문구가 검사를 통과하지 못해'} 준비해 둔 문구로 바꿨습니다. `);
 }
 async function makeImage(f, w) {
   const t = tpl(), pics = picsOf(t); await plan(f, w, pics);
@@ -216,7 +234,7 @@ async function makeImage(f, w) {
   if (!w.pics.length && (w.img || w.src)) { w.pics.push({ image: '', src: w.src, blob: w.blob || null, img: w.img, more: w.more, moreBlobs: w.moreBlobs }); w.at = 0; }
   try {
     for (const [n, pic] of pics.entries()) {
-      const b = await ai.image(imagePrompt(p.image, t.look, pic, p.shots[pic]?.trim(), p.shots.own[pic]), (s) => say(`그림을 그리는 중 (${pics.length}장 중 ${n + 1}번째, ${s}초). 한 장에 1분쯤 걸립니다.`)), i = await imgOf(b);
+      const b = await ai.image(imagePrompt(p.image, t.look, pic, p.shots[pic]?.trim(), p.shots.own[pic]), (s) => say(`그림을 그리는 중 (${pics.length}장 중 ${n + 1}번째, ${s}초). 한 장에 1분쯤 걸립니다.`, false, 'paint')), i = await imgOf(b);
       if (pic === 1) { p.img = i; p.blob = b; } else { p.more[pic] = i; p.moreBlobs[pic] = b; }
       w.img = p.img || w.img; w.blob = p.blob; w.more = p.more; w.moreBlobs = p.moreBlobs; if (w === work()) draw();
     }
@@ -225,13 +243,13 @@ async function makeImage(f, w) {
 }
 const job = (fn) => async () => {
   if (S.busy) return; const slug = S.slug, w = work(slug, 'local'); lock(true);
-  try { const note = await fn(slug, w) || ''; await inbox.save(slug, w); say(`${note}${facts[slug].topic} 카드가 완성됐습니다.`); } // 저장까지 끝난 뒤에 알린다
+  try { const note = await fn(slug, w) || ''; await inbox.save(slug, w); say(`${note}${facts[slug].topic} 카드가 완성됐습니다. (${w.made = (w.made || 0) + 1})`, false, 'done'); } // 저장까지 끝난 뒤에 알린다
   catch (e) {
-    const lost = !remote && e instanceof TypeError, stuck = !remote && e.name === 'TimeoutError'; if (lost || stuck) { $('offline').hidden = false; $('online').hidden = true; }
-    say(lost ? '로컬 AI와 연결이 끊겼습니다. 켜져 있는지 확인하고 다시 연결해 주세요.' : stuck ? '로컬 AI가 1분 동안 응답하지 않습니다. 로컬 AI 창을 닫고 다시 켠 뒤 연결해 주세요.' : e.message, true);
+    const lost = !remote && e instanceof TypeError, stuck = !remote && e.name === 'TimeoutError'; if (lost || stuck) aiIs(false);
+    say(lost ? '로컬 AI와 연결이 끊겼습니다. 켜져 있는지 확인하고 다시 연결해 주세요.' : stuck ? '로컬 AI가 1분 동안 응답하지 않습니다. 로컬 AI 창을 닫고 다시 켠 뒤 연결해 주세요.' : e.message || '로컬 AI가 준 그림을 열지 못했습니다. 다시 눌러 주세요.', true);
   } finally { lock(false); }
 };
-$('both').onclick = job(async (s, w) => { const note = await makeCopy(s, w); await makeImage(facts[s], w); return note; });
+$('both').onclick = job(async (s, w) => { const note = await makeCopy(s, w, !w.made); await makeImage(facts[s], w); return note; });
 $('copyOnly').onclick = job(makeCopy); $('imgOnly').onclick = job((s, w) => makeImage(facts[s], w));
 
 zoom($('cards')); addEventListener('resize', () => stamp($('templates')));
@@ -247,7 +265,7 @@ for (const id of ['templates', 'topics']) $(id).addEventListener('keydown', (e) 
 });
 $('skip').onclick = (e) => { e.preventDefault(); $('cards').focus(); };
 $('save').onclick = async () => {
-  drawNow();
+  await need(); drawNow();
   const files = await Promise.all([...document.querySelectorAll('#cards canvas')].map((c, i) => new Promise((ok) => c.toBlob((b) => ok(new File([b], `${facts[S.slug].topic}-${i + 1}.png`, { type: 'image/png' })), 'image/png'))));
   if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files })) { try { await navigator.share({ files }); tick('save'); return done('저장했습니다'); } catch (e) { if (e.name === 'AbortError') return; } }
   for (const f of files) { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 12e4); await new Promise((r) => setTimeout(r, 250)); }
@@ -260,8 +278,9 @@ $('caption').onclick = async () => {
 };
 
 S.slug = (questions.find((q) => q.slug === want.slug) || questions[0]).slug; await ready();
-await Promise.all([500, 600, 700, 800, 900].map((w) => document.fonts.load(`${w} 40px "Pretendard Variable"`, '가A1'))).catch(() => {});
 const later = want.slug && want.slug !== S.slug; // 준비된 예시가 아닌 소재는 답변을 받은 뒤에 그린다
+if (!later) await need();
+if (!later && $('cards').querySelector('img')) await Promise.race([work().got, new Promise((r) => setTimeout(r, 4000))]); // 카드에 넣을 그림까지 받은 뒤에 바꿔야 깜빡이지 않는다
 if (!later) { sync(); if (want.slug === '') wait(NOTICE.noTopic); } else wait(`"${want.topic}" 카드를 만드는 중입니다.`);
 
 // --- 찾아 둔 소재 ---
@@ -279,7 +298,7 @@ inbox = await startInbox({
   },
   // 제작: 고른 소재를 지금 템플릿에 끼워 넣고, 로컬 AI가 연결돼 있으면 문구와 그림까지 만든다
   make(id, look) { // look: 보여 주기만 한다. 로컬 AI를 스스로 돌리지 않는다
-    if (S.busy) return say('지금 만드는 카드가 끝나면 다시 눌러 주세요.', true);
+    if (S.busy) return say('지금 만드는 카드가 끝나면 다시 눌러 주세요.', true, null);
     S.slug = id; sync(); top(); slide($('cards'));
     if (made(found[id].work)) return say('전에 만든 카드입니다. 다시 만들 수도 있습니다.');
     if (ai.base && !look) return $('both').click();
@@ -289,5 +308,5 @@ inbox = await startInbox({
 });
 if (remote) remote.dial(); else if (pair.own) say('이 PC가 연결을 받는 쪽입니다. QR은 폰으로 찍어 주세요.');
 // 전에 폰을 연결해 둔 PC면 새로고침해도 이어서 받는다
-if (host?.saved) { share(); ai.connect().then((r) => { if (r.state === 'ok') { $('offline').hidden = true; $('online').hidden = false; } }).catch(() => {}); }
+if (host?.saved) { share(true).catch(() => {}); ai.connect().then((r) => aiIs(r.state === 'ok')).catch(() => {}); }
 if (later) { opening.ready(); if (!(await inbox.open({ slug: want.slug, topic: want.topic, field: want.field, week: want.week || undefined }))) { const m = $('wait').textContent; sync(); wait(m); } }

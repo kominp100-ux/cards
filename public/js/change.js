@@ -32,8 +32,8 @@ export function arrange(list) { const l = [...list].sort((a, b) => b.score - a.s
 // 이번 주 답변 전체(f)와 맞을 때만 카드에 쓴다
 export function attach(f, news) {
   const ch = news?.prev?.week === f.week ? news.prev : news; // 지난주 소재를 함께 보여 주는 동안에는 답변의 주에 맞는 소식을 쓴다
-  // 처음 보이는 소재는 이번 주 목록에 없어도 근거 이야기를 보여 준다
-  if (f.clue && (f.slug === FIRST || (ch?.week === f.week && ch.traces?.some((x) => x.slug === f.slug)))) return Object.assign(f, { trace: f.clue, quote: f.clue.quote || f.quote });
+  // 처음 보이는 소재는 이번 주 목록에 없어도 근거 이야기를 보여 준다. 공공 데이터로 확인한 이야기는 목록과 상관없이 늘 쓴다
+  if (f.clue && (f.slug === FIRST || f.clue.kind === 'official' || (ch?.week === f.week && ch.traces?.some((x) => x.slug === f.slug)))) return Object.assign(f, { trace: f.clue, quote: f.clue.quote || f.quote });
   const c = ch?.week === f.week && ch.list?.find((x) => x.slug === f.slug); if (!c) return f;
   const now = f.firsts.find((x) => x.ai === c.ai)?.brands || [], ok = c.kind === 'lead' ? f.leader === c.to : now.includes(c.to) && !now.includes(c.from);
   return ok ? Object.assign(f, { change: { ...c, stay: f.firsts.filter((x) => x.brands.includes(c.from)).length, toN: f.firsts.filter((x) => x.brands.includes(c.to)).length } }) : f;

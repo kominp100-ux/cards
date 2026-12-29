@@ -25,7 +25,7 @@ export const NOTICE = {
 export const tellSlow = (tell) => { const t = [[6000, NOTICE.slow6], [20000, NOTICE.slow20]].map(([ms, m]) => setTimeout(() => tell(m), ms)); return () => t.forEach(clearTimeout); };
 // 첫 HTML의 "느리거나 안 될 때" 칸. 화면에 나오는 안내를 미리 볼 수 있다
 export const helpHtml = () => `<dl>${[
-  ['카드가 늦게 열릴 때', '5초가 지나면 알리고, 30초가 지나거나 파일을 받지 못하면 "다시 열기" 버튼이 나옵니다.'],
+  ['카드가 늦게 열릴 때', '첫 화면의 카드는 미리 그려 둔 그림이 먼저 나옵니다. 5초가 지나면 알리고, 30초가 지나거나 파일을 받지 못하면 "다시 열기" 버튼이 나옵니다.'],
   ['제작을 눌렀는데 답이 늦을 때', `6초 뒤: ${NOTICE.slow6} 20초 뒤: ${NOTICE.slow20}`],
   ['1분이 지나도 답이 없을 때', NOTICE.timeout],
   ['이번 주 답변이 모자란 소재', NOTICE.noAnswer('소재 이름')],

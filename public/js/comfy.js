@@ -17,7 +17,7 @@ export class LocalAI {
     for (const base of BASES) {
       try {
         const r = await fetch(base + '/system_stats', { signal: AbortSignal.timeout(60000) });
-        if (!r.ok) { blocked = true; continue; }
+        if (!r.ok) { blocked ||= r.status !== 502; continue; }
         const s = await r.json(); this.base = base;
         const [te, un, va, node] = await Promise.all([this.get('/models/text_encoders'), this.get('/models/diffusion_models'), this.get('/models/vae'), this.get('/object_info/TextGenerateV2')]);
         const pick = (want, have) => want.find((x) => have.includes(x));
@@ -32,7 +32,8 @@ export class LocalAI {
     }
     return { state: blocked ? 'blocked' : 'off' };
   }
-  call(p, o) { return fetch(this.base + p, { ...o, signal: AbortSignal.timeout(this.patience) }); }
+  // 개발 서버가 대신 전하다가 로컬 AI를 못 찾으면 502를 준다. 바로 부를 때처럼 연결이 끊긴 것으로 알린다
+  async call(p, o) { const r = await fetch(this.base + p, { ...o, signal: AbortSignal.timeout(this.patience) }); if (r.status === 502) throw new TypeError('로컬 AI가 꺼져 있습니다'); return r; }
   async get(p) { const r = await this.call(p); if (!r.ok) throw new Error(`로컬 AI 응답 오류 ${r.status}`); return r.json(); }
   async run(prompt, onTick = () => {}) {
     const r = await this.call('/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt }) });

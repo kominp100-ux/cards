@@ -1,5 +1,5 @@
 // GenRank 답변에서 "사실"만 계산한다. 여기에는 AI가 쓰이지 않는다.
-import { traceOf } from './trace.js';
+import { traceOf } from './trace.js'; import { officialOf } from './official.js';
 export const LABEL = {
   'openai/gpt-6-luna': 'GPT', 'anthropic/claude-haiku-5.5': 'Claude', 'google/gemini-3.5-flash-lite': 'Gemini',
   'serpapi/google-ai-overview': '구글 AI 개요', 'serpapi/naver-ai-mode': '네이버 AI 탭', 'serpapi/naver-ai-overview': '네이버 AI 브리핑',
@@ -48,12 +48,12 @@ export function computeFacts(q) {
   for (const a of q.answers) if (ids.has(a.model)) for (const d of uniq(a.domains)) domains[d] = (domains[d] || 0) + 1;
 
   // 이 답들의 근거에서 나온 이야기. 찾아 둔 소재로 골랐을 때만 카드에 쓴다(change.js의 attach)
-  const at = (ai) => firsts.find((f) => f.ai === ai), clue = q.answers.some((a) => a.cites) ? traceOf(firsts.map((x) => { const a = q.answers.find((y) => y.model === x.model); return { ai: x.ai, brands: x.brands, raw: a.entities.filter((e) => e.rank === 1).map((e) => e.name), cites: a.cites }; }), q.week) : null;
-  if (clue) clue.quote = pickQuote(q, [at(clue.who)], at(clue.who).brands[0]) || firstLine(q, at(clue.who));
+  const at = (ai) => firsts.find((f) => f.ai === ai), names = uniq([...mentions.map((m) => m.name), ...Object.keys(votes)]), real = officialOf(q.topic, firsts, names), clue = real ? { total: 0, kinds: [], reads: [], n: real.ais.length, ...real } : q.answers.some((a) => a.cites) ? traceOf(firsts.map((x) => { const a = q.answers.find((y) => y.model === x.model); return { ai: x.ai, brands: x.brands, raw: a.entities.filter((e) => e.rank === 1).map((e) => e.name), cites: a.cites }; }), q.week) : null;
+  if (clue) clue.quote = pickQuote(q, [at(clue.who)], real ? clue.brand : at(clue.who).brands[0]) || firstLine(q, at(clue.who));
   return {
     clue, slug: q.slug, question: q.text, topic: q.topic, thing: q.thing, week: q.week, M, firsts, leader, leaderVotes, others, kind,
     distinct: rank.length, top: mentions.slice(0, 5), most: mentions.filter((m) => m.n === mentions[0].n).map((m) => m.name), total, tie: firsts.some((f) => f.brands.length > 1),
-    names: uniq([...mentions.map((m) => m.name), ...Object.keys(votes)]),
+    names,
     domains: Object.entries(domains).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([name, n]) => ({ name, n })),
     quote: pickQuote(q, firsts, leader),
   };

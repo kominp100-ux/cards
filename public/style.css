@@ -15,7 +15,7 @@ input[type=color]{display:block;width:64px;height:48px;margin-top:6px;padding:4p
 .seg{display:grid;grid-template-columns:2fr 3fr;border:2px solid var(--ink);border-radius:6px;overflow:hidden;margin-bottom:14px}
 .seg label{position:relative}.seg input{position:absolute;opacity:0;inset:0}.seg span{display:grid;place-items:center;min-height:44px;padding:4px 8px;text-align:center;cursor:pointer}
 .seg input:checked+span{color:#fff}.seg input:focus-visible+span{outline:3px solid var(--red);outline-offset:-4px}
-#local{background:#eef3f1;padding:16px;border-radius:6px}#local ol{margin:0 0 14px;padding-left:20px}#local li{margin-bottom:8px}#local .main{width:100%}#status:not(:empty){margin-top:12px}
+#local{background:#eef3f1;padding:16px;border-radius:6px}#local ol{margin:0 0 14px;padding-left:20px}#local li{margin-bottom:8px}#local .main{width:100%}#local .say:has(p:not(:empty)){margin-top:12px}.say{display:flex;align-items:center;gap:14px}.say p{flex:1;min-width:0}.pet{flex:none;width:88px;height:88px;margin-left:6px}.pet[hidden]{display:none}#local .say:has(.pet:not([hidden])){margin-top:26px!important}#pcBar .say:has(.pet:not([hidden])){margin-top:8px}.say:has(.pet:not([hidden])) p{margin-top:0!important}.pet svg{display:block;width:100%;height:100%;overflow:visible}
 #status.bad{color:#a5142a;font-weight:600}
 @media(min-width:960px){#controls{padding-top:28px}.src{padding-inline:48px}}
 .link,.file{position:relative;font-weight:700;cursor:pointer}.link{display:inline-block;margin-top:14px;text-decoration:underline;text-underline-offset:3px;font-size:15px}
@@ -65,7 +65,7 @@ input[type=time]{display:block;width:100%;height:46px;margin-top:6px;padding:0 1
 .grid4 th,.grid4 td{text-align:left;vertical-align:top;padding:10px 10px 10px 0;line-height:1.4;overflow-wrap:anywhere}.grid4 th{font-weight:500}.grid4 thead th{font-size:14px;color:var(--soft);vertical-align:bottom}.grid4 tbody tr{border-top:1px solid var(--line)}.grid4 td:last-child{font-weight:800}.grid4 .new{color:var(--red)}
 .grid4 th,.grid4 td{font-size:13px;padding-right:6px}.grid4 thead th{font-size:12px}
 
-#pcBar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:6px var(--pad);padding:14px 16px;background:#fff;border-radius:6px}#pcBar p{flex:1 0 100%;font-weight:700}#pcBar p.bad{color:#a5142a}#pcMake{flex:1}
+#pcBar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:6px var(--pad);padding:14px 16px;background:#fff;border-radius:6px}#pcBar .say{flex:1 0 100%}#pcBar p{font-weight:700}#pcBar p.bad{color:#a5142a}#pcMake{flex:1}
 #phoneHow{margin-top:12px}#share{margin-top:12px}#shareOn,#shareOff{width:100%}#shareBox{display:grid;gap:12px;justify-items:center}#qr{width:min(100%,240px);height:auto;border-radius:6px}#shareState{font-weight:700}
 @media(min-width:960px){#pcBar{margin-inline:48px}}
 /* 근거와 더 보기는 왼쪽 열에 한 줄로 접어 둔다. 카드를 덮지 않는다. 글은 첫 HTML에 그대로 있다 */

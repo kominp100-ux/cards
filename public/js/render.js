@@ -1,9 +1,18 @@
 import { sayOf, subLines, picksOf } from './story.js';
-import { SWAP, CHOICES, kindOf, rootOf } from './trace.js';
+import { SWAP, choicesOf, kindOf, rootOf } from './trace.js';
 import { iga } from './change.js';
 // 템플릿의 칸에 내용을 끼워 넣어 1080×1350 카드로 그린다.
 export const W = 1080, H = 1350;
 const F = '"Pretendard Variable", Pretendard, "Malgun Gothic", sans-serif';
+// 글꼴은 글자별로 나뉜 조각 파일이다(fonts/pretendard.css). 카드에 쓴 글자를 모아 두었다가 그 조각을 받았는지 확인한다
+const used = new Set(), FONT = '700 40px "Pretendard Variable"';
+function pen(cv) {
+  const c = cv.getContext('2d'); if (c.noted) return c; c.noted = true;
+  for (const k of ['fillText', 'measureText']) { const real = c[k]; c[k] = (s, ...at) => { for (const x of String(s)) used.add(x); return real.call(c, s, ...at); }; }
+  return c;
+}
+// 방금 그린 글자 가운데 아직 못 받은 조각이 있으면 받는 약속을, 없으면 null을 돌려준다
+export function letters() { const t = [...used].join(''); used.clear(); return !t || document.fonts.check(FONT, t) ? null : document.fonts.load(FONT, t).then(() => document.fonts.check(FONT, t), () => false); }
 const font = (c, size, weight) => { c.font = `${weight} ${size}px ${F}`; };
 
 function wrap(c, text, w) {
@@ -91,6 +100,11 @@ function clip(c, s, w, size, weight, max) { font(c, size, weight); let l = wrap(
 function reads(c, e, t) {
   const pad = e.flat ? 0 : 46, w = e.w - pad * 2, x = e.x + pad, faint = e.soft || e.ink, put = (l, size, weight, fill, y, lh = 1.3) => { font(c, size, weight); c.fillStyle = fill; c.textAlign = 'left'; c.textBaseline = 'middle'; for (const s of l) { c.fillText(s, x, y + size * lh / 2); y += size * lh; } return y; };
   const from = (r) => (kindOf(r.d) === '그 밖의 사이트' ? r.d : kindOf(r.d));
+  if (t.kind === 'official') { // 공공 데이터에서 찾은 숫자를 크게
+    let big = 230; font(c, big, 900); big = Math.min(230, Math.floor(230 * w / c.measureText(t.big).width));
+    const under = clip(c, t.under, w, 52, 800, 2), l = t.facts.slice(0, 3).flatMap((s) => clip(c, `· ${s}`, w, 42, 600, 2)), n = clip(c, t.src, w, 34, 600, 2), all = big * 1.2 + under.length * 68 + 22 + l.length * 62 + 58 + n.length * 46;
+    let top = e.y + Math.max(20, (e.h - all) / 2); top = put([t.big], big, 900, e.ink, top, 1.2); top = put(under, 52, 800, e.ink, top); top = put(l, 42, 600, e.ink, top + 22, 1.48); c.fillStyle = e.rule; c.fillRect(e.x, top + 28, e.w, 3); put(n, 34, 600, faint, top + 58, 1.35); return;
+  }
   if (['old', 'ad', 'own'].includes(t.kind)) { // 올라온 날, 제목에 적힌 글자, 홈페이지 이름을 크게
     const [y, ...rest] = t.day ? t.day.label.split(' ') : [t.kind === 'ad' ? `[${t.word}]` : rootOf(t.d)], under = t.day ? `${rest.join(' ')}에 올라온 글` : t.kind === 'ad' ? '제목에 이렇게 적힌 글' : `${t.co}의 홈페이지`; let big = 200; font(c, big, 900); big = Math.min(200, Math.floor(200 * w / c.measureText(y).width));
     const l = t.t === t.d ? [] : clip(c, `“${t.t}”`, w, 48, 700, 3), n = clip(c, `${iga(t.who)} 적은 근거 ${t.of > 1 ? `${t.of}개 가운데 하나` : '하나'}. 첫 답은 ${t.brand}`, w, 40, 600, 3), all = big * 1.2 + 74 + (l.length ? l.length * 48 * 1.3 + 30 : 0) + 52 + 62 + n.length * 56;
@@ -111,7 +125,7 @@ const bgs = new Map();
 export const loadBg = (src) => { if (!bgs.has(src)) { const i = new Image(); i.src = src; bgs.set(src, i.decode().then(() => { i.ok = true; return i; }, () => i)); bgs.get(src).img = i; } return bgs.get(src); };
 
 export function renderPage(cv, tpl, accent, i, d, scale = 1) {
-  const pages = tpl.pages, p = pages[i], c = cv.getContext('2d'); cv.width = W * scale; cv.height = H * scale; c.scale(scale, scale);
+  const pages = tpl.pages, p = pages[i], c = pen(cv); cv.width = W * scale; cv.height = H * scale; c.scale(scale, scale);
   const real = (e) => { const o = { ...e }; for (const k in o) if (o[k] === '$a') o[k] = accent; return o; };
   c.fillStyle = p.bg === '$a' ? accent : p.bg; c.fillRect(0, 0, W, H);
   if (p.bgImg) { const b = loadBg(p.bgImg); if (b.img.ok) image(c, { x: 0, y: 0, w: W, h: H }, b.img, accent); }
@@ -143,14 +157,14 @@ export function renderPage(cv, tpl, accent, i, d, scale = 1) {
       if (mark) { c.fillStyle = e.rule; c.fillRect(e.x + col, e.y, 3, e.h); }
     }
     if (e.t === 'bars') {
-      const per = f.trace?.per, list = per || (f.trace ? f.trace.kinds.slice(0, 5) : f.top), unit = f.trace ? '개' : '번', whole = f.trace ? f.trace.total : f.total, h = Math.min(e.h / list.length, e.h / 3.4), side = per ? 300 : 160;
+      const per = f.trace?.per, list = per || (f.trace ? f.trace.kinds.slice(0, 5) : f.top), unit = f.trace ? '개' : '번', whole = f.trace ? f.trace.total : f.total, h = Math.min(e.h / list.length, e.h / 3.4), side = per ? (f.trace.kind === 'official' ? 250 : 300) : 160;
       list.forEach((x, n) => {
-        const y = e.y + h * n; one(c, x.name, e.x, y + h * .3, e.w - side - 10, 52, 800, e.ink); one(c, per ? `${x.of}개 중 ${x.n}개` : `${x.n}${unit}`, e.x + e.w, y + h * .3, side, 52, 800, e.ink, 'right');
-        c.fillStyle = e.track; c.fillRect(e.x, y + h * .58, e.w, 30); c.fillStyle = e.bar; c.fillRect(e.x, y + h * .58, e.w * x.n / (x.of || whole), 30);
+        const y = e.y + h * n; one(c, x.name, e.x, y + h * .3, e.w - side - 10, 52, 800, e.ink); one(c, per ? x.v || `${x.of}개 중 ${x.n}개` : `${x.n}${unit}`, e.x + e.w, y + h * .3, side, 52, 800, e.ink, 'right');
+        c.fillStyle = e.track; c.fillRect(e.x, y + h * .58, e.w, 30); c.fillStyle = e.bar; c.fillRect(e.x, y + h * .58, e.w * (x.s != null ? Math.min(1, x.s) : x.n / (x.of || whole)), 30);
       });
     }
     if (e.t === 'choices') {
-      const l = [...(f.trace ? CHOICES : picksOf(f)), '직접 쓰기'], h = e.h / l.length, col = Math.min(h * 1.15, e.w * .2), pad = e.w > 940 ? 46 : 0;
+      const l = [...(f.trace ? choicesOf(f.trace) : picksOf(f)), '직접 쓰기'], h = e.h / l.length, col = Math.min(h * 1.15, e.w * .2), pad = e.w > 940 ? 46 : 0;
       l.forEach((x, n) => { const y = e.y + h * n, own = n === l.length - 1; if (n) { c.fillStyle = e.rule; c.fillRect(e.x, y, e.w, 3); } one(c, x, e.x + pad, y + h / 2, e.w - col - pad - 30, own ? 44 : 60, own ? 600 : 800, own ? e.soft : e.ink); });
       c.fillStyle = e.rule; c.fillRect(e.x + e.w - col, e.y, 3, e.h); c.fillRect(e.x, e.y + e.h, e.w, 3);
     }

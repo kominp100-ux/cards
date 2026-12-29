@@ -23,6 +23,8 @@ export function changeHtml(c) {
 const out = (r) => (/^https?:\/\//.test(r.u) ? `<a href="${esc(r.u)}" target="_blank" rel="noopener nofollow ugc">${esc(r.t)}</a>` : esc(r.t));
 export function traceHtml(f) {
   const t = f.trace, s = traceStory(t, f), list = t.kind === 'same' ? [t] : t.reads;
+  if (t.kind === 'official') return `<section class="trace"><h3>${esc(t.under)} ${esc(t.big)}</h3><p class="from">먼저 꼽은 AI: ${esc(t.ais.join(', '))}</p><ul>${t.facts.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+<h3>${esc(t.more)}</h3><ul>${t.per.map((x) => `<li>${esc(x.name)} <span>${esc(x.v)}</span></li>`).join('')}</ul><p class="from">${esc(t.note)}</p><p class="from">출처: <a href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.by)} ${esc(t.data)}(공공데이터포털)</a>, ${link(f.slug, `GenRank.com의 "${f.topic}" 질문`)}</p></section>\n`;
   return `<section class="trace"><h3>${esc(s.first.head)}</h3>${t.kind === 'same' ? `<p class="from">근거로 든 AI: ${esc(t.ais.join(', '))}</p>` : ''}<ol>${list.map((r) => `<li>${out(r)} <span>${esc(kindOf(r.d) === '그 밖의 사이트' ? r.d : kindOf(r.d))}${t.kind === 'old' ? `, ${t.day.label}` : ''}</span></li>`).join('')}</ol>
 <h3>${esc(s.top.head)}</h3><ul>${(t.per || t.kinds).map((k) => `<li>${esc(k.name)} <span>${k.of ? `근거 ${k.of}개 중 ` : ''}${k.n}개</span></li>`).join('')}</ul><p class="from">${esc(noteOf(t))}</p><p class="from">${esc(weekLabel(f.week))}, ${link(f.slug, `GenRank.com의 "${f.topic}" 질문에 나온 인용 출처`)}</p></section>
 `;
