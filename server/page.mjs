@@ -43,8 +43,9 @@ ${topic || home ? `<link rel="canonical" href="${esc(addr)}">` : ''}${p || home 
 <meta property="og:title" content="${esc(home ? name : p ? hook(p.f) : title)}"><meta property="og:description" content="${esc(desc)}">
 <meta property="og:image" content="${esc(image)}"><meta property="og:image:width" content="${size[0]}"><meta property="og:image:height" content="${size[1]}"><meta name="twitter:card" content="summary_large_image">`);
   if (!home) html = swap(html, 'first', '').replace(/<!--thumbs-->[\s\S]*?<!--\/thumbs-->/, (s) => s.replace(/<img[^>]*>/g, '<canvas width="4" height="5"></canvas>')); // 미리 그린 카드는 첫 화면의 것이다
-  if (!home) html = html.replace('<body>', `<body data-slug="${esc(topic ? slug : '')}" data-topic="${esc(topic || '')}" data-text="${esc(p?.f.question || known?.text || '')}" data-field="${esc(p?.field || known?.field || '')}" data-week="${ch?.prev?.week === p?.f.week && (p?.f.trace || p?.f.change) ? p.f.week : ''}">`);
-  if (p) { html = swap(html, 'question', questionHtml(p.f)); html = swap(html, 'source', sourceHtml(p.f)); html = swap(html, 'read', readHtml(p.f, p.title, p.exact)); }
+  if (!home) html = html.replace('<body>', `<body data-slug="${esc(topic ? slug : '')}" data-topic="${esc(topic || '')}" data-text="${esc(p?.f.question || known?.text || '')}" data-field="${esc(p?.field || known?.field || '')}" data-week="${ch?.prev?.week === p?.f.week && (p?.f.trace || p?.f.change) ? p.f.week : ''}" data-now="${esc(p?.f.week || '')}">`);
+  if (p && !home) { html = swap(html, 'question', questionHtml(p.f)); html = swap(html, 'source', sourceHtml(p.f)); html = swap(html, 'read', readHtml(p.f, p.title, p.exact)); }
+  // 첫 화면의 질문, 출처, 근거는 미리 그린 카드와 같은 자료로 index.html에 적혀 있다. 새 주의 숫자를 넣으면 카드와 어긋난다
   const fact = ch?.fact || ch?.prev?.fact; if (fact) html = swap(html, 'fact', factHtml(fact));
   html = swap(html, 'help', helpHtml()); html = swap(html, 'news', newsHtml(ch)); html = swap(html, 'now', topNow(ch));
   // 첫 화면에 다 못 실은 바뀐 답을 먼저, 그다음 답이 갈린 소재

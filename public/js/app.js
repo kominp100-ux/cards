@@ -278,7 +278,7 @@ $('caption').onclick = async () => {
 };
 
 S.slug = (questions.find((q) => q.slug === want.slug) || questions[0]).slug; await ready();
-const later = want.slug && want.slug !== S.slug; // 준비된 예시가 아닌 소재는 답변을 받은 뒤에 그린다
+const later = want.slug && (want.slug !== S.slug || facts[S.slug].week < want.now); // 준비된 예시가 아니거나, 예시보다 새로운 주의 답이 있는 소재는 답변을 받은 뒤에 그린다
 if (!later) await need();
 if (!later && $('cards').querySelector('img')) await Promise.race([work().got, new Promise((r) => setTimeout(r, 4000))]); // 카드에 넣을 그림까지 받은 뒤에 바꿔야 깜빡이지 않는다
 if (!later) { sync(); if (want.slug === '') wait(NOTICE.noTopic); } else wait(`"${want.topic}" 카드를 만드는 중입니다.`);
