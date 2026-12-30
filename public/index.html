@@ -45,6 +45,12 @@ header .fact b { color: var(--ink); } header .fact small { font-size: 13px; whit
 .origin { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; min-height: 26px; padding-bottom: 6px; font-size: 14px; line-height: 1.4; font-weight: 500; color: var(--soft); text-decoration: none; }
 .origin .at { flex: 1 1 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: underline; text-underline-offset: 3px; }
 .origin::after { content: ""; position: absolute; inset: -4px 0; }
+/* 맨 위 소재: 공공 자료와 GenRank 질문 링크를 한 줄에 나란히 */
+.srcs { display: flex; column-gap: 14px; }
+.srcs .origin { flex: 1; min-width: 0; flex-wrap: nowrap; white-space: nowrap; }
+.srcs .gov { flex: none; }
+.srcs .origin .at { flex-basis: 0; }
+.srcs .gov .at { flex: none; }
 /* 내 템플릿: 네 개를 나란히, 고른 것에 빨간 도장 */
 #tplBox { padding: 16px var(--pad) 0; }
 #tplBox h2 { margin: 0; font-size: 24px; font-weight: 900; line-height: 1.25; letter-spacing: -.02em; }

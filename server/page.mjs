@@ -1,7 +1,7 @@
 // 첫 HTML에 카드 내용을 글자로 넣고, 소재마다 주소(/q/소재)를 만든다. 검색엔진과 화면 낭독기는 캔버스 그림을 읽지 못한다.
 import { usable, splitNames, cardNames } from '../public/js/pick.js';
 import { baseCopy } from '../public/js/copy.js';
-import { NEWS, hook, esc, originHtml, readHtml, newsHtml, topNow, questionHtml, sourceHtml, pageTitle } from '../public/js/read.js';
+import { NEWS, hook, esc, originHtml, govHtml, readHtml, newsHtml, topNow, questionHtml, sourceHtml, pageTitle } from '../public/js/read.js';
 import { changeTitle, attach } from '../public/js/change.js';
 import { topicsOf, factHtml, FIRST as HOME } from '../public/js/trace.js';
 import { helpHtml } from '../public/js/notice.js';
@@ -14,7 +14,7 @@ export function digest(q, extra = {}) {
   return { f: { ...f, names: f.names.slice(0, 40) }, title: baseCopy(f).title, reason, exact: !Object.keys(splitNames(q, cardNames(f))).length, pic: null, ...extra };
 }
 const swap = (html, name, inner) => html.replace(new RegExp(`(<!--${name}-->)[^]*?(<!--/${name}-->)`), (_, a, b) => a + inner + b);
-export const weekHtml = (list, now) => list.filter((x) => x.slug !== now).slice(0, 12).map((x) => `<li><a href="/q/${esc(x.slug)}"><strong>${esc(x.topic)}</strong><span>${esc(x.title)}</span></a>${originHtml(x.slug, `GenRank.com "${x.topic}" 질문`)}</li>`).join('');
+export const weekHtml = (list, now) => list.filter((x) => x.slug !== now).slice(0, 12).map((x) => `<li><a href="/q/${esc(x.slug)}"><strong>${esc(x.topic)}</strong><span>${esc(x.title)}</span></a>${govHtml(x.title)}${originHtml(x.slug, `GenRank.com "${x.topic}" 질문`)}</li>`).join('');
 
 export async function sitemap(origin, store) {
   const l = (await store.get('list')) || [], one = (p, w) => `<url><loc>${origin}${p}</loc>${w ? `<lastmod>${w}</lastmod>` : ''}</url>`;

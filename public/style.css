@@ -87,7 +87,7 @@ input[type=time]{display:block;width:100%;height:46px;margin-top:6px;padding:0 1
 #photoBtn{margin-top:10px;min-height:44px;font-size:15px}#photoNote{font-size:14px;margin-top:6px}#photoNote:empty{display:none}#photoNote.bad{color:#a5142a;font-weight:600}
 /* 소재마다 GenRank 원본 링크 */
 #news li:last-child a.go{border:0}#news li:last-child a{border-bottom:0}#news li:last-child{border-bottom:2px solid var(--line)}#news li a:first-child{padding-bottom:4px}
-#news li a.origin,#more li a.origin{display:flex;gap:0 6px;min-height:36px;padding:0 0 9px;border:0;font-weight:500}#more li>a:first-child{padding-bottom:2px}
+#news li a.origin,#more li a.origin{display:flex;gap:0 6px;min-height:36px;padding:0 0 9px;border:0;font-weight:500}#more li>a:first-child{padding-bottom:2px}#news li a.gov,#more li a.gov{flex-wrap:nowrap;white-space:nowrap;min-height:28px;padding-bottom:0}
 .trace ol{margin:10px 0 24px;padding-left:22px}.proof .trace ol li{display:list-item;padding:6px 0;border:0}.trace ol a{font-weight:600}
 #now small,#news small{font-size:13px;font-weight:600;color:var(--soft);display:inline-block}#now small.again,#news small.again{color:var(--red)}
 #photoBtn small{font-size:13px;font-weight:500;color:var(--soft);margin-left:4px}
@@ -141,7 +141,7 @@ button,.btn,.file,.go,#now a[data-slug],#news li,#more li{--lit:169 187 180;back
 @media(hover:hover) and (pointer:fine){.unfold span{width:0;margin-left:0;opacity:0;overflow:clip;vertical-align:bottom;transition:width .35s var(--out),margin .35s var(--out),opacity .2s}.unfold:is(:hover,:focus-visible) span{width:auto;margin-left:6px;opacity:1}}
 /* 소재 순서 바꾸기 */
 #news li{position:relative}.grab{position:absolute;right:12px;bottom:0;width:34px;min-height:34px;padding:0;border:0;background-color:transparent;color:var(--soft);font-size:20px;line-height:1;cursor:grab;touch-action:none}.grab:hover{background-color:transparent;color:var(--ink)}
-.grab::before{content:"";position:absolute;inset:-4px -12px}#news li:has(.grab) a.origin{max-width:calc(100% - 46px)}
+.grab::before{content:"";position:absolute;inset:-4px -12px}#news li:has(.grab) a.origin:not(.gov){max-width:calc(100% - 46px)}
 .sorting li{transition:transform .28s var(--out)}.sorting .held{z-index:2;transition:none;background-color:#fff;box-shadow:0 12px 28px rgba(26,40,35,.22)}.sorting .held .grab{cursor:grabbing}.sorting{user-select:none}
 /* 편집기: 장을 끌면 다른 장이 비켜 주고, 되돌리기 안내는 카드와 장 목록을 가리지 않는 곳에 뜬다 */
 #edPages button{touch-action:pan-x;user-select:none;-webkit-touch-callout:none}#edPages.sorting button{transition:transform .28s var(--out)}#edPages.sorting .held{z-index:3;transition:none;scale:1;box-shadow:0 10px 22px rgba(26,40,35,.3);cursor:grabbing}

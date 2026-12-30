@@ -11,6 +11,8 @@ const near = (s) => (s.length > 8 ? s.split(' ').at(-1) : s); // 표지에 쓸 �
 const FTC = { src: `공정거래위원회 가맹정보, ${YEAR}년 말 기준`, by: '공정거래위원회', url: 'https://www.data.go.kr/data/15110241/openapi.do', data: '브랜드별 가맹점 현황', note: `공정거래위원회에 등록된 ${YEAR}년 말 숫자라 지금과 다를 수 있습니다. 가맹점만 세고 직영점은 뺐습니다. 계약이 끝난 이유는 알 수 없습니다.` };
 const MFDS = { src: '식품의약품안전처 식품영양성분DB', by: '식품의약품안전처', url: 'https://www.data.go.kr/data/15127578/openapi.do', data: '식품영양성분DB', note: '식품의약품안전처 식품영양성분DB에 등록된 숫자입니다. 이름이 똑같은 제품만 맞췄고, 제품이 바뀌면 숫자도 달라질 수 있습니다.' };
 
+// 소재 한 줄에 공공 자료의 숫자가 적혀 있으면 어느 기관의 자료인지 알려 준다. 숫자가 없는 줄에는 붙이지 않는다
+export const agencyOf = (line) => (/계약이 끝난 가맹점은 [\d,]+곳|가맹점 한 곳의 매출은 \d+위/.test(line) ? FTC : /(나트륨|당류).*\d(mg|g)$/.test(line) ? MFDS : null);
 // firsts: [{ ai, brands }], named: 4주 동안 나온 이름. 맞는 것이 없으면 null
 export function officialOf(topic, firsts, named) {
   const votes = {}; for (const f of firsts) for (const b of f.brands) (votes[b] ??= []).push(f.ai);
