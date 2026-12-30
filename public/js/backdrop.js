@@ -1,7 +1,7 @@
 // 내가 만든 배경 그림으로 템플릿 만들기: 배경의 빈 곳을 찾아 제목, 그림, 글 칸을 놓는다.
 // AI를 쓰지 않고, 배경은 이 브라우저 밖으로 나가지 않는다. 놓은 칸은 편집기에서 옮긴다.
 import { W, H } from './render.js';
-import { inkSet } from './templates.js';
+import { inkSet } from './templates.js'; import { eun } from './notice.js';
 const w = 216, h = 270, K = W / w, C = 6, CX = w / C, CY = h / C, MAX = 5; // 5분의 1로 줄여 6픽셀 칸으로 본다
 const uid = () => Math.random().toString(36).slice(2, 9), hex = (c) => '#' + c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('').toUpperCase();
 const lin = (v) => ((v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4), lum = (c) => .2126 * lin(c[0]) + .7152 * lin(c[1]) + .0722 * lin(c[2]);
@@ -62,8 +62,8 @@ function layout(n, a) {
 export async function fromBackdrops(files) {
   const list = [...files].sort((a, b) => a.name.localeCompare(b.name, 'ko', { numeric: true })), read = [];
   for (const f of list.slice(0, MAX)) {
-    let b; try { b = await createImageBitmap(f); } catch { throw new Error(`"${f.name}"은 열 수 없는 그림입니다. PNG나 JPG 그림을 올려 주세요.`); }
-    if (b.width < 400 || b.height < 400) throw new Error(`"${f.name}"은 너무 작은 그림입니다. 1080×1350 크기가 딱 맞습니다.`);
+    let b; try { b = await createImageBitmap(f); } catch { throw new Error(`"${f.name}"${eun(f.name)} 열 수 없는 그림입니다. PNG나 JPG 그림을 올려 주세요.`); }
+    if (b.width < 400 || b.height < 400) throw new Error(`"${f.name}"${eun(f.name)} 너무 작은 그림입니다. 1080×1350 크기가 딱 맞습니다.`);
     const c = document.createElement('canvas'), k = Math.max(W / b.width, H / b.height); c.width = W; c.height = H; c.getContext('2d').drawImage(b, (W - b.width * k) / 2, (H - b.height * k) / 2, b.width * k, b.height * k);
     read.push({ ...readBackdrop(c), bgImg: c.toDataURL('image/webp', .92) });
   }

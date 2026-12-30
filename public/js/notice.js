@@ -1,6 +1,8 @@
 // 결과가 없거나, 느리거나, 오류가 났을 때 화면에 나오는 안내를 모두 모아 둔 곳. 서버(server/api.mjs)와 브라우저가 함께 쓴다.
 // 카드가 처음 열릴 때의 안내(5초, 30초, 파일을 못 받음)는 이 파일도 받지 못할 수 있어 index.html의 opening에 있다.
 // 나오는 자리: 카드 위 #wait(app.js의 wait), 소재 목록 아래 #inNote(inbox.js의 note)
+// 마지막 글자에 받침이 있으면 "은", 없으면 "는". 영어 이름은 읽는 소리로 본다(L, M, N만 받침이 있음)
+export const eun = (s) => { const t = s.replace(/[^0-9a-z가-힣]+$/i, ''), c = t.charCodeAt(t.length - 1) - 0xac00; return (c >= 0 && c < 11172 ? c % 28 : /[lmn013678]$/i.test(t)) ? '은' : '는'; };
 export const NOTICE = {
   // 느린 응답
   slow6: 'GenRank에서 답변을 받고 있습니다. 조금 더 걸립니다.',
@@ -8,7 +10,7 @@ export const NOTICE = {
   timeout: '1분 동안 답이 오지 않아 멈췄습니다. 잠시 뒤 다시 해 주세요.',
   // 빈 결과
   noMore: '이번 주 소재를 모두 봤습니다. 새 소재는 일요일에 나옵니다.',
-  noAnswer: (topic) => `"${topic}"은 이번 주 답변이 모자라 카드로 만들 수 없습니다. 다른 소재를 골라 주세요.`,
+  noAnswer: (topic) => `"${topic}"${eun(topic)} 이번 주 답변이 모자라 카드로 만들 수 없습니다. 다른 소재를 골라 주세요.`,
   noPool: '아직 찾아 둔 소재가 없습니다. 위의 준비된 예시로 카드를 만들 수 있습니다.',
   noTopic: '없는 소재 주소입니다. 대신 준비된 예시를 보여 드립니다.',
   // 오류

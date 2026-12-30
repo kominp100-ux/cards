@@ -19,9 +19,16 @@ const DAY_BUDGET = 250, WHO_BUDGET = 100, DAY = 864e5;
 const kst = (t) => new Date(t + 9 * 36e5).toISOString().slice(0, 10);
 
 // "맛있는 캡슐 커피 추천해 줘" -> "맛있는 캡슐 커피"
+const PLAIN = /\s*(괜찮은|좋은|맛있는|쓸\s*만한|재밌는|재미있는)\s*(거|것|곳|데)$/, // 없어도 뜻이 같은 말은 뺀다
+  TELL = /^(.+?)\s+((?:(?:잘|안|덜|더|가장|제일|인기|믿고|쓸|볼|살|수|[가-힣]+기)\s+)*[가-힣]*(?:는|은|한|운|된|른))\s*(거|것|곳|데)$/; // 소재 + 꾸미는 말 + 거
 export const topicOf = (text) => {
-  const t = text.replace(/[?!.]+\s*$/, '').replace(/\s*(좀\s*)?(추천\s*해\s*줘|추천해\s*주세요|추천|순위\s*(좀\s*)?알려\s*줘|알려\s*줘|비교해\s*줘|골라\s*줘)$/, '').replace(/\s*(중에서?|중)\s.*$/, '')
-    .replace(/\s*(은|는|이|가)?\s*(어디|어떤|뭐|무엇|누구|어느)[^]*$/, '').replace(/\s*(괜찮은|좋은|맛있는|쓸\s*만한|재밌는|재미있는)?\s*(거|것|곳|데)$/, '').replace(/\s*(브랜드|제품|프로그램)?\s*(순위|랭킹)$/, '').trim();
+  let t = text.replace(/[?!.]+\s*$/, '').replace(/\s*(좀\s*)?(추천\s*해\s*줘|추천해\s*주세요|추천|순위\s*(좀\s*)?알려\s*줘|알려\s*줘|비교해\s*줘|골라\s*줘)$/, '').replace(/\s*(중에서?|중)\s.*$/, '')
+    .replace(/\s*(은|는|이|가)?\s*(어디|어떤|뭐|무엇|누구|어느)[^]*$/, '');
+  if (/[은는]\s*\?\s*$/.test(text)) t = t.replace(/[은는]$/, ''); // "지도 앱은?"
+  // "기저귀 순한 거"는 꾸미는 말을 앞으로 옮겨 "순한 기저귀", "복원 잘하는 데"는 "복원 잘하는 곳"
+  const m = !PLAIN.test(t) && TELL.exec(t); t = m ? (/[곳데]/.test(m[3]) ? `${m[1]} ${m[2]} 곳` : `${m[2]} ${m[1]}`) : t.replace(PLAIN, '').replace(/\s*(거|것|곳|데)$/, '');
+  t = t.replace(/\s*(브랜드|제품|프로그램)?\s*(순위|랭킹)$/, '').replace(/\s*추천$/, '').trim(); // "SUV 추천 순위 알려줘"
+  if (t.length > 22) t = t.replace(/\([^)]*\)/g, '');
   return t.length >= 2 && t.length <= 22 ? t : null;
 };
 
@@ -86,7 +93,7 @@ export class Collector {
     if (miss.length) {
       const known = await this.everything(), need = miss.map((s) => known.get(s)).filter(Boolean); // 목록에 있는 질문만 받는다
       if (need.length) for (const x of (await this.api(`/questions/results?language=ko&slugs=${need.map((q) => q.slug)}`, need.length)).results) {
-        const m = need.find((q) => q.slug === x.question.slug), v = shape(x, { topic: m.topic }); out.push(JSON.stringify(v)); await this.store.put('q-' + m.slug, v, v.week);
+        const m = need.find((q) => q.slug === x.question.slug), v = shape(x, { topic: topicOf(m.text) || m.topic }); out.push(JSON.stringify(v)); await this.store.put('q-' + m.slug, v, v.week);
       }
     }
     return `{"week":${JSON.stringify(week)},"list":[${out}]}`;

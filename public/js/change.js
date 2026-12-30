@@ -1,6 +1,7 @@
 // 지난 3주와 이번 주의 첫 답을 비교해 바뀐 답을 찾는다. AI를 쓰지 않는다. 서버, 브라우저, 준비 스크립트가 함께 쓴다.
 import { brand, LABEL } from './facts.js'; import { FIRST } from './trace.js';
-const flat = (s) => s.toLowerCase().replace(/[^0-9a-z가-힣]/g, ''), alike = (a, b) => flat(a).includes(flat(b)) || flat(b).includes(flat(a)); // 이름만 조금 다른 것은 바뀐 것으로 보지 않는다
+const flat = (s) => s.toLowerCase().replace(/[^0-9a-z가-힣]/g, '');
+export const alike = (a, b) => flat(a).includes(flat(b)) || flat(b).includes(flat(a)); // 이름만 조금 다른 것은 바뀐 것으로 보지 않는다
 // 받침이 있으면 "이", 없으면 "가"
 export const iga = (s) => { const c = s.charCodeAt(s.length - 1) - 0xac00; return s + (/^(GPT|Claude|Gemini)$/.test(s) || !(c >= 0 && c % 28) ? '가' : '이'); };
 

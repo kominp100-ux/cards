@@ -90,7 +90,7 @@ export async function startInbox(app) {
   }
   function settings() {
     const { times } = read();
-    $('times').replaceChildren(...times.map((t) => { const b = node('button', { type: 'button', textContent: `매일 ${t} ✕`, ariaLabel: `${t} 예약 지우기` }); b.onclick = () => { write({ times: read().times.filter((x) => x !== t) }); settings(); arm(); }; return b; }));
+    $('times').replaceChildren(...times.map((t) => { const b = node('button', { type: 'button', textContent: `매일 ${t} ✕`, ariaLabel: `${t} 예약 지우기` }); b.onclick = () => { write({ times: read().times.filter((x) => x !== t) }); settings(); arm(); note(`매일 ${t} 예약을 지웠습니다.`); }; return b; }));
     $('timeNote').textContent = times.length ? `다음 소재는 ${clock(nextDue(times, Date.now()))}에 들어옵니다. 사이트를 닫아 두어도 다음에 열면 와 있습니다.` : `예약해 두면 정한 시간마다 새 소재 ${BATCH}개가 위 목록에 들어옵니다.`;
   }
 
@@ -146,7 +146,7 @@ export async function startInbox(app) {
   // 정각에 맞춰 깨어난다. 20초마다 도는 확인은 PC가 잠들었다 깨어난 경우를 위한 것이다.
   let timer; const arm = () => { clearTimeout(timer); const { times } = read(); if (times.length) timer = setTimeout(() => { check(); settings(); arm(); }, nextDue(times, Date.now()) - Date.now() + 300); };
   $('addTime').onclick = () => {
-    const t = $('newTime').value, s = read(); if (!/^\d\d:\d\d$/.test(t)) return note('시간을 골라 주세요.', true); if (s.times.includes(t)) return note(`매일 ${t}은 이미 예약돼 있습니다.`); if (s.times.length >= 6) return note('예약은 6개까지 할 수 있습니다.', true);
+    const t = $('newTime').value, s = read(); if (!/^\d\d:\d\d$/.test(t)) return note('시간을 골라 주세요.', true); if (s.times.includes(t)) return note(`매일 ${t} 예약은 이미 있습니다.`); if (s.times.length >= 6) return note('예약은 6개까지 할 수 있습니다.', true);
     // 지금과 같은 분을 예약하면 바로 꺼내 놓고, 이미 지난 시각이면 내일부터 시작한다
     const now = Date.now(), due = lastDue([t], now), same = now - due < 6e4; write({ times: [...s.times, t].sort(), last: Math.max(s.last, same ? due - 1 : now) }); settings(); arm();
     note(`매일 ${t}에 새 소재 ${BATCH}개를 받습니다.`); check(); if (window.Notification?.permission === 'default') Notification.requestPermission().catch(() => {});

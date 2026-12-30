@@ -142,7 +142,7 @@ async function store(t) {
   S.tpl = t.id; delete S.accents[t.id]; keep(); await ready(); showTemplates(); sync();
 }
 const edit = async (t) => { const r = await openEditor(t, () => ({ ...data(), account: S.account || '@내 계정' })); if (r) await store({ ...r, made: r.made || Date.now() }); };
-$('tplCopy').onclick = () => edit(copyTemplate(tpl(), accent(), `내 ${tpl().name}`.slice(0, 20))); $('tplBlank').onclick = () => edit(blankTemplate()); $('tplEdit').onclick = () => (tpl().custom ? edit({ ...tpl(), accent: accent() }) : $('tplCopy').click());
+$('tplCopy').onclick = () => edit(tpl().custom ? { ...tpl(), accent: accent() } : copyTemplate(tpl(), accent(), `내 ${tpl().name}`.slice(0, 20))); $('tplBlank').onclick = () => edit(blankTemplate()); $('tplEdit').onclick = () => (tpl().custom ? edit({ ...tpl(), accent: accent() }) : $('tplCopy').click());
 $('tplDelete').onclick = async () => { const t = tpl(), color = S.accents[t.id]; if (!t.custom) return; // 기본 템플릿은 지우지 않는다
   await removeTemplate(t.id).catch(() => {}); mine = mine.filter((x) => x !== t); S.tpl = TEMPLATES[0].id; keep(); showTemplates(); sync(); toast(`"${t.name}" 템플릿을 지웠습니다`, async () => { await store(t); if (color) { S.accents[t.id] = color; keep(); sync(); } }); };
 $('tplExport').onclick = () => { const { name, pages } = tpl(), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ name, accent: accent(), pages })], { type: 'application/json' })); a.download = `${name}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000); };
