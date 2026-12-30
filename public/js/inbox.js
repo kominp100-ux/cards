@@ -28,11 +28,15 @@ export function nextDue(times, now) {
 // 이미 만든 이야기인지 견줄 때 쓰는 글. 개수만 달라진 것(블로그 글 5개 → 4개)은 같은 이야기로 본다
 export const tale = (s) => String(s || '').replace(/\s+/g, ' ').trim().replace(/근거 \d+개 가운데 하나가/, '근거 하나가').replace(/\d+(?=개|곳|년 전)/g, '#');
 const told = (s, x) => !!s.made?.[x.slug]?.includes(tale(lineOf(x)));
+// 보관하려고 작업 내용에서 다시 만들 수 없는 것만 추린다
+export const pack = (w) => ({ title: w.title, sub: w.sub, image: w.image, shots: w.shots, edits: w.edits, at: w.at, pics: (w.pics || []).map(({ image, shots, src, blob, moreBlobs }) => ({ image, shots, src, blob, moreBlobs })) });
 // 아직 보여 주지 않은 소재를 앞에서부터 꺼낸다. 새 주가 나오면 답이 바뀌므로 처음부터 다시 시작하되, 전에 만든 것과 이야기가 같은 소재는 건너뛴다
-export function take(s, pool, week, n = BATCH) {
+// 목록(queue)에서는 소재를 버리지 않는다. 앞에서부터 show개만 보이고 나머지는 접어 둔다. below면 맨 아래에 붙이고, 아니면 맨 위에 놓는다
+export function take(s, pool, week, n = BATCH, below = false) {
   // 함께 보여 주는 지난주 소재(x.week)는 그때 이미 본 것을 다시 꺼내지 않고, 목록에 있던 것은 새 소재 아래에 남겨 둔다
   const fresh = s.week === week, old = new Set(pool.filter((x) => x.week && x.week === s.week).map((x) => x.slug)), stay = (l) => (fresh ? l : l.filter((k) => old.has(k))), seen = stay(s.seen), got = pool.filter((x) => !seen.includes(x.slug) && !told(s, x)).slice(0, n).map((x) => x.slug);
-  return { got, state: { week, seen: [...seen, ...got], queue: [...got, ...stay(s.queue)].slice(0, QUEUE) } };
+  const kept = stay(s.queue), was = stay(s.queue.slice(0, s.show ?? s.queue.length)).length, queue = below ? [...kept, ...got] : [...got, ...kept];
+  return { got, state: { week, seen: [...seen, ...got], queue, show: below ? queue.length : Math.max(was, Math.min(was + got.length, QUEUE)) } };
 }
 const clock = (t) => { const d = new Date(t), days = Math.round((new Date(t).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5); return `${{ '-1': '어제', 0: '오늘', 1: '내일' }[days] || `${d.getMonth() + 1}월 ${d.getDate()}일`} ${d.toTimeString().slice(0, 5)}`; };
 
@@ -66,18 +70,23 @@ export async function startInbox(app) {
   const talesOf = (x) => { const t = tale(app.title(x.id)), c = usable(x.q)?.f.clue, flat = c && [flatTitle(c, x.q.topic), coverTitle(c, x.q.topic)].map(tale); const h = info.get(x.q.slug); return [t, flat?.includes(t) && tale(traceLine(c)), h?.from && t.includes(h.from) && t.includes(h.to) && tale(lineOf(h))].filter(Boolean); };
   function remember(slug, tales) { const was = read().made || {}, { [slug]: old = [], ...rest } = was; write({ made: Object.fromEntries([...Object.entries(rest), [slug, [...new Set([...old, ...tales])].filter(Boolean).slice(-8)]].slice(-400)) }); }
   if (!read().made) for (const x of items.toReversed()) remember(x.q.slug, talesOf(x)); // 이 기록이 생기기 전에 만든 카드
+  const visible = (s) => s.queue.filter((k) => info.has(k)).slice(0, s.show ?? s.queue.length);
   function topics() {
-    const ul = $('news').querySelector('ul'); if (!ul || !pool.length) return; const now = read(), { queue, made: past = {} } = now, list = queue.map((s) => info.get(s)).filter(Boolean).map((x) => (past[x.slug] && !told(now, x) ? { ...x, again: true } : x));
+    const ul = $('news').querySelector('ul'); if (!ul || !pool.length) return; const now = read(), { queue, made: past = {} } = now, list = visible(now).map((s) => info.get(s)).map((x) => (past[x.slug] && !told(now, x) ? { ...x, again: true } : x));
     // 맨 앞 소재는 첫 화면 맨 위에 두고, 나머지를 목록에 놓는다. 글은 read.js에서 특수문자를 바꿔 넣는다
     move(() => [...$('now').children, ...ul.children], (e) => e.dataset.slug || e.querySelector('[data-slug]')?.dataset.slug, () => {
       $('now').innerHTML = list.length ? nowHtml(list[0], fresh.has(list[0].slug)) : ''; ul.innerHTML = list.slice(1).map((x) => topicHtml(x, lineOf(x), fresh.has(x.slug))).join('');
       if (list.length > 2) [...ul.children].forEach((li, i) => li.append(node('button', { type: 'button', className: 'grab', textContent: '⠿', title: '끌어서 순서 바꾸기', ariaLabel: `${list[i + 1].topic} 순서 바꾸기, 위아래 화살표` })));
     });
-    if (!ul.dataset.sort) { ul.dataset.sort = '1'; sortable(ul, (rows) => { const q = read().queue, order = rows.map((r) => r.querySelector('[data-slug]').dataset.slug); write({ queue: [...q.filter((s) => !order.includes(s)), ...order] }); topics(); }); }
+    if (!ul.dataset.sort) { ul.dataset.sort = '1'; sortable(ul, (rows) => { const s = read(), seen = visible(s), order = rows.map((r) => r.querySelector('[data-slug]').dataset.slug); write({ queue: [...seen.filter((k) => !order.includes(k)), ...order, ...s.queue.filter((k) => !seen.includes(k))] }); topics(); }); }
     count($('newsN'), Math.max(0, list.length - 1), '개'); $('empty').hidden = !!list.length; app.marked?.();
   }
-  function deliver(auto) {
-    const { got, state } = take(read(), pool, week); write(state); if (auto) for (const s of got) fresh.add(s); topics(); badge(); return got;
+  // 만든 소재를 목록에서 뺀다. 보이는 것을 다 만들었으면 접어 둔 것을 꺼낸다
+  function drop(slug) {
+    const s = read(), shown = visible(s), queue = s.queue.filter((k) => k !== slug), show = shown.length - shown.includes(slug); write({ queue, show: show || Math.min(BATCH, queue.length) });
+  }
+  function deliver(auto, below) {
+    const { got, state } = take(read(), pool, week, BATCH, below); write(state); if (auto) for (const s of got) fresh.add(s); topics(); badge(); return got;
   }
   function settings() {
     const { times } = read();
@@ -104,7 +113,7 @@ export async function startInbox(app) {
   // 제작: 답변을 받아 지금 템플릿에 채운다. look이면 보여 주기만 하고 AI 제작은 하지 않는다
   async function make(h, look, go) {
     if (busy || app.busy()) { note('지금 만드는 카드가 끝나면 다시 눌러 주세요.', true); return false; }
-    const gone = (x) => { if (x !== false) remember(h.slug, [tale(lineOf(h)), ...(x ? talesOf(x) : [])]); fresh.delete(h.slug); write({ queue: read().queue.filter((s) => s !== h.slug) }); topics(); badge(); };
+    const gone = (x) => { if (x !== false) remember(h.slug, [tale(lineOf(h)), ...(x ? talesOf(x) : [])]); fresh.delete(h.slug); drop(h.slug); topics(); badge(); };
     busy = true; const seen = go ? morph(go, '확인', true).then(app.top) : null;
     try {
       if (app.ready(h.slug, h.week || week, true)) { await seen; app.ready(h.slug, h.week || week); if (!look) gone(); note(''); return true; }
@@ -117,7 +126,12 @@ export async function startInbox(app) {
     } catch (e) { await seen; if (go) morph(go, '제작'); app.wait(e.message); note(e.message, true); return false; } finally { busy = false; }
   }
   for (const id of ['now', 'news']) $(id).addEventListener('click', (e) => { const a = e.target.closest('a[data-slug]'), h = a && info.get(a.dataset.slug); if (!h || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; e.preventDefault(); make(h, false, a.querySelector('.go')); });
-  $('moreTopics').onclick = () => { const got = deliver(false); note(got.length ? `소재 ${got.length}개를 더 가져왔습니다.` : NOTICE.noMore); };
+  // 누른 자리에서 이어서 읽도록 목록 아래에 붙인다. 접어 둔 것이 있으면 그것부터 편다
+  $('moreTopics').onclick = () => {
+    const s = read(), show = visible(s).length, hidden = Math.min(BATCH, s.queue.filter((k) => info.has(k)).length - show); let n = hidden;
+    if (hidden > 0) { write({ show: show + hidden }); topics(); } else n = deliver(false, true).length;
+    note(n > 0 ? `소재 ${n}개를 더 가져왔습니다.` : NOTICE.noMore);
+  };
 
   // --- 예약 ---
   // 탭을 여러 개 열어도 한 곳에서만 꺼내 놓는다
@@ -154,6 +168,6 @@ export async function startInbox(app) {
     // 소재 주소로 들어왔을 때: 전에 받아 둔 것이 있으면 그대로, 없으면 답변을 받아 카드로 만든다
     open: (h) => make(h, true),
     mark(id) { current = id; [...$('inbox').children].forEach((li, i) => (items[i]?.id === id ? li.setAttribute('aria-current', 'true') : li.removeAttribute('aria-current'))); },
-    async save(id, w) { const x = items.find((y) => y.id === id); if (!x) return; x.work = { title: w.title, sub: w.sub, image: w.image, shots: w.shots, edits: w.edits, at: w.at, pics: (w.pics || []).map(({ image, shots, src, blob, moreBlobs }) => ({ image, shots, src, blob, moreBlobs })) }; await putItems([x]).catch(() => {}); show(); },
+    async save(id, w) { const x = items.find((y) => y.id === id); if (!x) return; x.work = pack(w); await putItems([x]).catch(() => {}); show(); },
   };
 }

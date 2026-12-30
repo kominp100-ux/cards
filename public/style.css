@@ -164,3 +164,4 @@ h1,h2,h3{text-wrap:balance}p,.origin,#now a[data-slug]>span,#news li a[data-slug
 @media(max-width:800px){.pages{padding-bottom:calc(30px + env(safe-area-inset-bottom))}}
 @media(min-width:960px){#now small,#news small{font-size:13px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after,::backdrop{transition:none!important;animation:none!important}.press{scale:1!important}}
+#textBack{margin-top:12px}
