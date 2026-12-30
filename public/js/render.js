@@ -1,5 +1,5 @@
 import { sayOf, subLines, picksOf } from './story.js';
-import { SWAP, choicesOf, kindOf, rootOf } from './trace.js';
+import { SWAP, choicesOf, kindOf, rootOf, partsOf, hasOf, labelPoints } from './trace.js';
 import { iga } from './change.js';
 // 템플릿의 칸에 내용을 끼워 넣어 1080×1350 카드로 그린다.
 export const W = 1080, H = 1350;
@@ -120,6 +120,22 @@ function reads(c, e, t) {
   const l = clip(c, `“${t.t}”`, w, 64, 800, 5), note = t.kind === 'same' ? `근거로 든 AI: ${t.ais.join(', ')}` : `${iga(t.who)} 적은 근거는 이 한 페이지. 첫 답은 ${t.brand}`, n = clip(c, note, w, 40, 600, 3), all = l.length * 64 * 1.3 + 30 + 52 + 60 + n.length * 40 * 1.4; let y = e.y + Math.max(30, (e.h - all) / 2);
   y = put(l, 64, 800, e.ink, y); y = put([from(t)], 38, 600, faint, y + 24); c.fillStyle = e.rule; c.fillRect(e.x, y + 30, e.w, 3); put(n, 40, 600, e.ink, y + 62, 1.4);
 }
+// 색이 밝은지. 성분표의 띠 위에 놓을 글자색을 고를 때 쓴다
+const light = (s) => { const n = /^#[0-9a-f]{6}/i.test(s) ? [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16)) : (s.match(/[\d.]+/g) || [0, 0, 0]).map(Number); return (n[0] * 299 + n[1] * 587 + n[2] * 114) / 1000 > 150; };
+const faded = (s, a) => { const n = /^#[0-9a-f]{6}/i.test(s) ? [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16)) : (s.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3); return `rgba(${n.join(',')},${a})`; };
+// AI 추천 성분표: 근거의 종류를 과자 봉지의 영양정보처럼 놓는다. 줄 뒤의 옅은 칸이 비율만큼 찬다
+// small: 요점 목록 자리에 놓는 작은 것. 머리띠 없이 네 줄까지만 쓴다
+function label(c, e, f, small) {
+  const m = f.trace?.kind === 'official' || !f.trace ? f.mix : f.trace; if (!m?.total) return; const rows = partsOf(m, small ? 4 : 6), has = f.trace ? hasOf(f.trace) : '', k = small ? Math.min(1, e.w / 880, e.h / 320) : Math.min(1, e.w / 880, e.h / 640), lw = (small ? 3 : 5) * k, pad = 30 * k, bar = small ? 0 : 124 * k, foot = has ? (small ? 74 : 104) * k : 0;
+  const h = Math.min(150 * k, (e.h - bar - foot) / rows.length), all = bar + h * rows.length + foot, y0 = e.y + (e.h - all) / 2, L = e.x + pad, R = e.x + e.w - pad, on = (s) => (light(s) ? '#14181A' : '#FFFFFF'), size = Math.min(50 * k, h * (small ? .62 : .56));
+  if (!small) { c.fillStyle = e.ink; c.fillRect(e.x, y0, e.w, bar); one(c, `${f.topic} 추천`, L, y0 + bar / 2, e.w - pad * 2 - 280 * k, 54 * k, 900, on(e.ink)); one(c, `근거 ${m.total}개`, R, y0 + bar / 2, 260 * k, 44 * k, 700, on(e.ink), 'right'); }
+  rows.forEach((x, n) => {
+    const y = y0 + bar + h * n, mid = y + h / 2; c.fillStyle = e.track; c.fillRect(e.x, y, e.w * x.p / 100, h); if (n) { c.fillStyle = e.rule || e.soft; c.fillRect(e.x, y - 1, e.w, 2); }
+    one(c, x.name, L, mid, e.w - pad * 2 - 330 * k, size, 800, e.ink); one(c, `${x.n}개`, R - 170 * k, mid, 150 * k, size * (small ? .88 : .8), 600, e.soft, 'right'); one(c, `${x.p}%`, R, mid, 160 * k, size * 1.1, 900, e.ink, 'right');
+  });
+  if (has) { c.fillStyle = e.bar; c.fillRect(e.x, y0 + all - foot, e.w, foot); one(c, has, e.x + e.w / 2, y0 + all - foot / 2, e.w - pad * 2, (small ? 38 : 46) * k, 800, on(e.bar), 'center'); }
+  c.strokeStyle = e.ink; c.lineWidth = lw; c.strokeRect(e.x + lw / 2, y0 + lw / 2, e.w - lw, all - lw);
+}
 // 배경 그림은 한 번만 읽어 두고 다시 쓴다
 const bgs = new Map();
 export const loadBg = (src) => { if (!bgs.has(src)) { const i = new Image(); i.src = src; bgs.set(src, i.decode().then(() => { i.ok = true; return i; }, () => i)); bgs.get(src).img = i; } return bgs.get(src); };
@@ -137,7 +153,9 @@ export function renderPage(cv, tpl, accent, i, d, scale = 1) {
     const e = real(raw);
     if (e.t === 'box') { shape(c, e); c.fillStyle = e.fill; c.fill(); if (e.stroke) { c.strokeStyle = e.stroke; c.lineWidth = e.lw; c.stroke(); } }
     if (e.t === 'text') text(c, fill(e.str, raw), e);
-    if (e.t === 'points') points(c, sec.points.filter(Boolean).slice(0, e.n || 3), e);
+    // 요점 목록 자리가 넉넉하고 글을 고치지 않았으면 작은 성분표를 놓는다
+    if (e.t === 'points' && f.trace && f.trace.kind !== 'official' && sayOf(pages, i) === 'top' && e.w >= 560 && e.h >= 240 && sec.points.join('|') === labelPoints(f.trace).join('|')) label(c, { ...e, soft: faded(e.ink, .75), rule: faded(e.ink, .25), track: faded(e.ink, .1) }, f, true);
+    else if (e.t === 'points') points(c, sec.points.filter(Boolean).slice(0, e.n || 3), e);
     if (e.t === 'dots') dots(c, e, i, pages.length);
     if (e.t === 'glow') { const r = Math.max(e.w, e.h) / 2, x = e.x + e.w / 2, y = e.y + e.h / 2, g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, e.fill + '3C'); g.addColorStop(1, e.fill + '00'); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }
     if (e.t === 'image') { const own = e.pic > 1 && d.more?.[e.pic]; image(c, e, own || d.img, accent, !own && CROP[e.pic] || undefined); }
@@ -156,11 +174,12 @@ export function renderPage(cv, tpl, accent, i, d, scale = 1) {
       });
       if (mark) { c.fillStyle = e.rule; c.fillRect(e.x + col, e.y, 3, e.h); }
     }
-    if (e.t === 'bars') {
-      const per = f.trace?.per, list = per || (f.trace ? f.trace.kinds.slice(0, 5) : f.top), unit = f.trace ? '개' : '번', whole = f.trace ? f.trace.total : f.total, h = Math.min(e.h / list.length, e.h / 3.4), side = per ? (f.trace.kind === 'official' ? 250 : 300) : 160;
+    if (e.t === 'label' || (e.t === 'bars' && f.trace && f.trace.kind !== 'official')) label(c, e, f);
+    else if (e.t === 'bars') {
+      const per = f.trace?.per, list = per || f.top, unit = '번', whole = f.total, h = Math.min(e.h / list.length, e.h / 3.4), side = per ? 250 : 160;
       list.forEach((x, n) => {
-        const y = e.y + h * n; one(c, x.name, e.x, y + h * .3, e.w - side - 10, 52, 800, e.ink); one(c, per ? x.v || `${x.of}개 중 ${x.n}개` : `${x.n}${unit}`, e.x + e.w, y + h * .3, side, 52, 800, e.ink, 'right');
-        c.fillStyle = e.track; c.fillRect(e.x, y + h * .58, e.w, 30); c.fillStyle = e.bar; c.fillRect(e.x, y + h * .58, e.w * (x.s != null ? Math.min(1, x.s) : x.n / (x.of || whole)), 30);
+        const y = e.y + h * n; one(c, x.name, e.x, y + h * .3, e.w - side - 10, 52, 800, e.ink); one(c, per ? x.v : `${x.n}${unit}`, e.x + e.w, y + h * .3, side, 52, 800, e.ink, 'right');
+        c.fillStyle = e.track; c.fillRect(e.x, y + h * .58, e.w, 30); c.fillStyle = e.bar; c.fillRect(e.x, y + h * .58, e.w * (x.s != null ? Math.min(1, x.s) : x.n / whole), 30);
       });
     }
     if (e.t === 'choices') {

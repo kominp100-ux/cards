@@ -80,6 +80,7 @@ export const SLOTS = [
   { key: 'image', name: '그림', make: () => ({ t: 'image', w: 900, h: 560 }) },
   { key: 'votes', name: 'AI별 1순위', make: (ink) => ({ t: 'votes', w: 900, h: 820, flat: true, ...inkSet(ink) }) },
   { key: 'bars', name: '많이 나온 이름', make: (ink) => ({ t: 'bars', w: 900, h: 740, bar: '$a', ...inkSet(ink) }) },
+  { key: 'label', name: 'AI 추천 성분표', make: (ink) => ({ t: 'label', w: 900, h: 740, bar: '$a', ...inkSet(ink) }) },
   { key: 'choices', name: '고를 이름', make: (ink) => ({ t: 'choices', w: 900, h: 520, ...inkSet(ink) }) },
   { key: 'quote', name: '실제 답변', make: words('{quote}', 900, 640, 60, { weight: 600, lh: 1.5 }) },
   { key: 'quoteAi', name: '답변한 AI', make: words('{quoteAi}의 답변', 900, 90, 64, { weight: 800 }) },
@@ -108,7 +109,7 @@ export function cleanTemplate(d) {
   if (!Array.isArray(d?.pages) || !d.pages.length) throw new Error('템플릿 파일이 아닙니다');
   const pages = d.pages.slice(0, 10).map((p) => {
     const bg = col(p.bg, '#FFFFFF');
-    const els = (Array.isArray(p.els) ? p.els : []).slice(0, 40).filter((e) => ['text', 'box', 'image', 'stamp', 'votes', 'bars', 'domains', 'points', 'dots', 'glow', 'choices'].includes(e?.t)).map((e) => {
+    const els = (Array.isArray(p.els) ? p.els : []).slice(0, 40).filter((e) => ['text', 'box', 'image', 'stamp', 'votes', 'bars', 'domains', 'points', 'dots', 'glow', 'choices', 'label'].includes(e?.t)).map((e) => {
       const o = { t: e.t, id: uid(), x: num(e.x, -1080, 1080, 90), y: num(e.y, -1350, 1350, 90), w: num(e.w, 20, 2160, 400), h: num(e.h, 3, 2700, 100) };
       for (const k of ['fill', 'ink', 'soft', 'rule', 'track', 'bar', 'mark', 'stroke', 'pill', 'hi']) if (e[k]) o[k] = col(e[k], '#333333');
       if (e.t === 'text') Object.assign(o, { str: str(e.str, 300), size: num(e.size, 22, 220, 40), weight: num(e.weight, 100, 900, 700), lh: num(e.lh, 1, 2, 1.25), fill: o.fill || '#1A1D1C', align: ['left', 'center', 'right'].includes(e.align) ? e.align : 'left', valign: ['top', 'middle', 'bottom'].includes(e.valign) ? e.valign : 'top', free: !!e.free });
@@ -119,8 +120,8 @@ export function cleanTemplate(d) {
       if (['points', 'dots'].includes(e.t)) { o.ink ??= '#1A1D1C'; o.bar ??= '$a'; }
       if (['box', 'image'].includes(e.t) && e.r) { o.r = num(e.r, 0, 540, 0); if (['l', 'r'].includes(e.tail)) o.tail = e.tail; }
       if (e.stroke) o.lw = num(e.lw, 0, 40, 4);
-      if (['votes', 'bars', 'domains', 'choices'].includes(e.t)) for (const [k, v] of Object.entries(inkSet('#1A1D1C'))) o[k] ??= v;
-      if (e.t === 'bars') o.bar ??= '$a'; if (['box', 'stamp', 'glow'].includes(e.t)) o.fill ??= '$a'; if (e.t === 'votes') o.flat = !!e.flat;
+      if (['votes', 'bars', 'domains', 'choices', 'label'].includes(e.t)) for (const [k, v] of Object.entries(inkSet('#1A1D1C'))) o[k] ??= v;
+      if (['bars', 'label'].includes(e.t)) o.bar ??= '$a'; if (['box', 'stamp', 'glow'].includes(e.t)) o.fill ??= '$a'; if (e.t === 'votes') o.flat = !!e.flat;
       return o;
     });
     if (!els.some((e) => isSource(e) && e.str.includes('출처'))) els.push(source(bg));

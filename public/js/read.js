@@ -2,23 +2,29 @@
 import { storyOf } from './story.js';
 import { weekLabel } from './facts.js';
 import { changeTitle, changeStory } from './change.js';
-import { flatTitle, traceStory, kindOf, topicsOf, noteOf } from './trace.js';
+import { flatTitle, traceStory, kindOf, topicsOf, noteOf, partsOf, hasOf } from './trace.js';
 import { agencyOf } from './official.js';
-export const GENRANK = 'https://www.genrank.com/ko-kr/q/';
+const SITE = 'https://www.genrank.com/ko-kr/';
+export const GENRANK = SITE + 'q/';
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const link = (slug, text) => `<a href="${GENRANK}${esc(slug)}" target="_blank" rel="noopener">${esc(text)}</a>`;
 // 데이터 옆에 붙는 원본 링크. 어디로 가는지 알 수 있게 GenRank.com 주소를 글자로 보여 준다
 export const originHtml = (slug, text) => `<a class="origin" href="${GENRANK}${esc(slug)}" target="_blank" rel="noopener">${esc(text)} <span class="at">genrank.com/ko-kr/q/${esc(slug)}</span></a>`;
 // 공공 자료의 숫자가 적힌 줄에는 그 기관의 이름과 자료 주소를 함께 단다. 그 숫자는 GenRank.com에 없다
 export const govHtml = (line, at = true) => { const g = agencyOf(line); return g ? `<a class="origin gov" href="${esc(g.url)}" target="_blank" rel="noopener">${at ? `${esc(g.by)} 자료 <span class="at">${esc(g.url.replace(/^https:\/\/www\.|\/openapi\.do$/g, ''))}</span>` : `<span class="at">${esc(g.by)} 자료</span>`}</a>` : ''; };
+// 브랜드 이름은 GenRank.com의 그 브랜드 페이지로, 분야는 분야 페이지로 간다. 주소를 모르는 이름은 글자로만 쓴다
+const page = (kind, key, text) => `<a class="ent" href="${SITE}${kind}/${esc(String(key).replace(/[%?#\s]/g, encodeURIComponent))}" target="_blank" rel="noopener">${esc(text)}</a>`;
+export const nameHtml = (f, n) => (f.ent?.[n] ? page('e', f.ent[n], n) : esc(n));
+const namesHtml = (f, l) => l.map((n) => nameHtml(f, n)).join(', ');
+const pagesHtml = (f) => { const l = [...(f.cat ? [`분야 ${page('c', f.cat[0], f.cat[1])}`] : []), ...(f.ent?.[f.leader] ? [`먼저 꼽힌 이름 ${nameHtml(f, f.leader)}`] : [])]; return l.length ? ` GenRank.com 페이지: ${l.join(', ')}.` : ''; };
 export const questionHtml = (f) => `"${esc(f.question)}"라고 AI ${f.M}곳에 물은 답. ${originHtml(f.slug, 'GenRank.com에서 이 질문 보기')}`;
-export const sourceHtml = (f) => `출처: ${link(f.slug, 'GenRank.com')}, ${esc(weekLabel(f.week))}. ${f.trace?.kind === 'official' ? `숫자는 <a href="${esc(f.trace.url)}" target="_blank" rel="noopener">${esc(f.trace.src)}</a>. ` : ''}AI의 답변을 모은 것이며 특정 브랜드를 추천하지 않습니다.`;
+export const sourceHtml = (f) => `출처: ${link(f.slug, 'GenRank.com')}, ${esc(weekLabel(f.week))}. ${f.trace?.kind === 'official' ? `숫자는 <a href="${esc(f.trace.url)}" target="_blank" rel="noopener">${esc(f.trace.src)}</a>. ` : ''}AI의 답변을 모은 것이며 특정 브랜드를 추천하지 않습니다.${pagesHtml(f)}`;
 
 const md = (w) => { const [, m, d] = w.split('-'); return `${+m}월 ${+d}일`; };
 // 바뀐 답의 근거: AI마다 4주 동안의 첫 답
-export function changeHtml(c) {
+export function changeHtml(c, f = {}) {
   const st = changeStory(c);
-  return `<section class="grid4"><h3>${esc(st.head)}</h3><table><caption>AI마다 4주 동안 먼저 꼽은 이름</caption><thead><tr><th scope="col">AI</th>${c.weeks.map((w, i) => `<th scope="col">${i === 3 ? '이번 주<br>' : ''}${md(w)}</th>`).join('')}</tr></thead><tbody>${c.rows.map((r) => `<tr><th scope="row">${esc(r.ai)}</th>${r.b.map((b, i) => `<td${i === 3 && r.b[2].join() !== b.join() ? ' class="new"' : ''}>${esc(b.join(', ') || '기록 없음')}</td>`).join('')}</tr>`).join('')}</tbody></table>
+  return `<section class="grid4"><h3>${esc(st.head)}</h3><table><caption>AI마다 4주 동안 먼저 꼽은 이름</caption><thead><tr><th scope="col">AI</th>${c.weeks.map((w, i) => `<th scope="col">${i === 3 ? '이번 주<br>' : ''}${md(w)}</th>`).join('')}</tr></thead><tbody>${c.rows.map((r) => `<tr><th scope="row">${esc(r.ai)}</th>${r.b.map((b, i) => `<td${i === 3 && r.b[2].join() !== b.join() ? ' class="new"' : ''}>${namesHtml(f, b) || '기록 없음'}</td>`).join('')}</tr>`).join('')}</tbody></table>
 <p class="from">빨간 글씨가 지난주와 달라진 답입니다. AI는 같은 질문에도 답이 흔들릴 수 있으니, 인기나 판매량이 바뀌었다는 뜻은 아닙니다.</p><p class="from">GenRank 주별 기록에 있는 상위 10개 이름으로 견줬습니다.${c.skip?.length ? ` 그 밖의 이름을 먼저 꼽은 AI(${esc(c.skip.join(', '))})는 뺐습니다.` : ''}</p><p class="from">${esc(weekLabel(c.week))}, ${link(c.slug, `GenRank.com의 "${c.topic}" 질문에 나온 주별 답변`)}</p></section>
 `;
 }
@@ -29,7 +35,7 @@ export function traceHtml(f) {
   if (t.kind === 'official') return `<section class="trace"><h3>${esc(t.under)} ${esc(t.big)}</h3><p class="from">먼저 꼽은 AI: ${esc(t.ais.join(', '))}</p><ul>${t.facts.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
 <h3>${esc(t.more)}</h3><ul>${t.per.map((x) => `<li>${esc(x.name)} <span>${esc(x.v)}</span></li>`).join('')}</ul><p class="from">${esc(t.note)}</p><p class="from">출처: <a href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.by)} ${esc(t.data)}(공공데이터포털)</a>, ${link(f.slug, `GenRank.com의 "${f.topic}" 질문`)}</p></section>\n`;
   return `<section class="trace"><h3>${esc(s.first.head)}</h3>${t.kind === 'same' ? `<p class="from">근거로 든 AI: ${esc(t.ais.join(', '))}</p>` : ''}<ol>${list.map((r) => `<li>${out(r)} <span>${esc(kindOf(r.d) === '그 밖의 사이트' ? r.d : kindOf(r.d))}${t.kind === 'old' ? `, ${t.day.label}` : ''}</span></li>`).join('')}</ol>
-<h3>${esc(s.top.head)}</h3><ul>${(t.per || t.kinds).map((k) => `<li>${esc(k.name)} <span>${k.of ? `근거 ${k.of}개 중 ` : ''}${k.n}개</span></li>`).join('')}</ul><p class="from">${esc(noteOf(t))}</p><p class="from">${esc(weekLabel(f.week))}, ${link(f.slug, `GenRank.com의 "${f.topic}" 질문에 나온 인용 출처`)}</p></section>
+<h3>${esc(s.top.head)}: ${esc(f.topic)}</h3><ul>${partsOf(t).map((k) => `<li>${esc(k.name)} <span>${k.p}%, ${k.n}개</span></li>`).join('')}</ul><p class="from">${esc(hasOf(t))}. AI들이 답에 적은 근거 ${t.total}개를 세었습니다. 사이트 종류는 GenRank.com이 나눈 것이고, 블로그와 유튜브는 따로 떼었습니다. 비율은 반올림해서 합이 100이 아닐 수 있습니다.</p>${t.per ? `<h3>AI마다 쇼핑 상품은 몇 개였나</h3><ul>${t.per.map((k) => `<li>${esc(k.name)} <span>근거 ${k.of}개 중 ${k.n}개</span></li>`).join('')}</ul>` : ''}<p class="from">${esc(noteOf(t))}</p><p class="from">${esc(weekLabel(f.week))}, ${link(f.slug, `GenRank.com의 "${f.topic}" 질문에 나온 인용 출처`)}</p></section>
 `;
 }
 // 찾아 둔 소재 한 줄. 자바스크립트가 없어도 소재 주소로 열린다
@@ -57,12 +63,12 @@ export function readHtml(f, title, exact = true) {
 <h2>${esc(f.trace ? flatTitle(f.trace, f.topic) : title.replace(/\n/g, ' '))}</h2>
 <p class="soft">카드에 담긴 내용과 근거입니다. 숫자와 이름은 AI가 아니라 코드가 GenRank 데이터에서 계산했습니다.</p>
 <div class="proof">
-${f.trace ? traceHtml(f) : ''}<section><h3>${esc(s.first.head)}</h3><table><caption>AI ${f.M}곳이 먼저 꼽은 이름</caption><tbody>${f.firsts.map((x) => `<tr${odd.has(x.ai) && f.kind !== 'split' ? ' class="odd"' : ''}><th scope="row">${esc(x.ai)}</th><td>${esc(x.brands.join(', '))}</td></tr>`).join('')}</tbody></table>${from('AI별 답변')}</section>
-${exact ? `<section><h3>${esc(s.top.head)}</h3><table class="bars"><caption>최근 4주 답변 ${f.total}개에 나온 횟수</caption><tbody>${f.top.map((t) => `<tr><th scope="row">${esc(t.name)}</th><td><span><i style="width:${Math.round(t.n / most * 100)}%"></i></span><b>${t.n}번</b></td></tr>`).join('')}</tbody></table>${f.top.filter((t) => t.parts?.length > 1).map((t) => `<p class="from">${esc(t.name)}: GenRank에는 ${t.parts.map(([n, c]) => `"${esc(n)}" ${c}번`).join(', ')}으로 나뉘어 있어 합쳐 셌습니다. 한 답변에 함께 나오면 한 번으로 셉니다.</p>`).join('')}${from('브랜드 순위')}</section>
+${f.trace ? traceHtml(f) : ''}<section><h3>${esc(s.first.head)}</h3><table><caption>AI ${f.M}곳이 먼저 꼽은 이름</caption><tbody>${f.firsts.map((x) => `<tr${odd.has(x.ai) && f.kind !== 'split' ? ' class="odd"' : ''}><th scope="row">${esc(x.ai)}</th><td>${namesHtml(f, x.brands)}</td></tr>`).join('')}</tbody></table>${from('AI별 답변')}</section>
+${exact ? `<section><h3>${esc(s.top.head)}</h3><table class="bars"><caption>최근 4주 답변 ${f.total}개에 나온 횟수</caption><tbody>${f.top.map((t) => `<tr><th scope="row">${nameHtml(f, t.name)}</th><td><span><i style="width:${Math.round(t.n / most * 100)}%"></i></span><b>${t.n}번</b></td></tr>`).join('')}</tbody></table>${f.top.filter((t) => t.parts?.length > 1).map((t) => `<p class="from">${esc(t.name)}: GenRank에는 ${t.parts.map(([n, c]) => `"${esc(n)}" ${c}번`).join(', ')}으로 나뉘어 있어 합쳐 셌습니다. 한 답변에 함께 나오면 한 번으로 셉니다.</p>`).join('')}${from('브랜드 순위')}</section>
 ` : ''}${f.quote ? `<section><h3>${esc(s.quote.head)}</h3><blockquote>${esc(f.quote.text)}</blockquote>${from('답변 전문')}</section>
 ` : ''}<section><h3>${esc(s.sources.head)}</h3><ul>${f.domains.map((d) => `<li>${esc(d.name)} <span>AI ${d.n}곳</span></li>`).join('')}</ul>${from('인용 출처')}</section>
 </div>
-${f.change ? changeHtml(f.change) : ''}</details>`;
+${f.change ? changeHtml(f.change, f) : ''}</details>`;
 }
 // 한 줄 발견: 어느 AI가 무엇을 다르게 답했는지
 export const hook = (f) => (f.trace ? flatTitle(f.trace, f.topic) : f.change ? changeTitle(f.change) : f.kind === 'all' ? `AI ${f.M}곳 모두 ${f.leader}` : f.others.length === 1 ? `AI ${f.leaderVotes}곳은 ${f.leader}, ${f.others[0].ai}만 ${f.others[0].brands[0]}` : f.kind === 'most' ? `AI ${f.leaderVotes}곳은 ${f.leader}, 나머지는 ${[...new Set(f.others.map((x) => x.brands[0]))].join(', ')}` : f.leaderVotes === 1 ? `AI ${f.M}곳의 첫 답이 모두 달랐다` : `${f.leader} ${f.leaderVotes}곳, 나머지는 제각각`);

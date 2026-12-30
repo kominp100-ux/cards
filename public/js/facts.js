@@ -1,5 +1,5 @@
 // GenRank 답변에서 "사실"만 계산한다. 여기에는 AI가 쓰이지 않는다.
-import { traceOf } from './trace.js'; import { officialOf } from './official.js';
+import { traceOf, mixOf, readsOf } from './trace.js'; import { officialOf } from './official.js';
 export const LABEL = {
   'openai/gpt-6-luna': 'GPT', 'anthropic/claude-haiku-5.5': 'Claude', 'google/gemini-3.5-flash-lite': 'Gemini',
   'serpapi/google-ai-overview': '구글 AI 개요', 'serpapi/naver-ai-mode': '네이버 AI 탭', 'serpapi/naver-ai-overview': '네이버 AI 브리핑',
@@ -29,6 +29,9 @@ export function computeFacts(q) {
   const total = sum(trials);
   const mentions = Object.entries(count).map(([name, o]) => ({ name, n: q.merged[name] ?? sum(o), ...(name in q.merged && { parts: Object.entries(parts[name] || {}).sort((a, b) => b[1] - a[1]) }) })).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'ko'));
   const pop = Object.fromEntries(mentions.map((m) => [m.name, m.n]));
+  // GenRank.com 브랜드 페이지의 주소. 이름이 나뉜 브랜드는 더 자주 나온 쪽으로 간다
+  const page = {}, seen = {}; for (const c of q.cells) if (q.ent?.[c.name]) seen[c.name] = (seen[c.name] || 0) + c.mentions;
+  for (const [n] of Object.entries(seen).sort((a, b) => b[1] - a[1])) page[brand(n)] ??= q.ent[n];
 
   // 1순위: 같은 1순위가 여럿이면 모두 남긴다(공동 1순위).
   const firsts = q.answers.filter((a) => ids.has(a.model)).map((a) => ({
@@ -51,9 +54,9 @@ export function computeFacts(q) {
   const at = (ai) => firsts.find((f) => f.ai === ai), names = uniq([...mentions.map((m) => m.name), ...Object.keys(votes)]), real = officialOf(q.topic, firsts, names), clue = real ? { total: 0, kinds: [], reads: [], n: real.ais.length, ...real } : q.answers.some((a) => a.cites) ? traceOf(firsts.map((x) => { const a = q.answers.find((y) => y.model === x.model); return { ai: x.ai, brands: x.brands, raw: a.entities.filter((e) => e.rank === 1).map((e) => e.name), cites: a.cites }; }), q.week) : null;
   if (clue) clue.quote = pickQuote(q, [at(clue.who)], real ? clue.brand : at(clue.who).brands[0]) || firstLine(q, at(clue.who));
   return {
-    clue, slug: q.slug, question: q.text, topic: q.topic, thing: q.thing, week: q.week, M, firsts, leader, leaderVotes, others, kind,
+    clue, mix: mixOf(firsts.map((x) => readsOf(q.answers.find((y) => y.model === x.model).cites))), slug: q.slug, question: q.text, topic: q.topic, thing: q.thing, week: q.week, M, firsts, leader, leaderVotes, others, kind,
     distinct: rank.length, top: mentions.slice(0, 5), most: mentions.filter((m) => m.n === mentions[0].n).map((m) => m.name), total, tie: firsts.some((f) => f.brands.length > 1),
-    names,
+    names, ent: Object.fromEntries(uniq([...Object.keys(votes), ...names.slice(0, 40)]).filter((n) => page[n]).map((n) => [n, page[n]])), cat: q.cat,
     domains: Object.entries(domains).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([name, n]) => ({ name, n })),
     quote: pickQuote(q, firsts, leader),
   };

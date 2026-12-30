@@ -165,3 +165,4 @@ h1,h2,h3{text-wrap:balance}p,.origin,#now a[data-slug]>span,#news li a[data-slug
 @media(min-width:960px){#now small,#news small{font-size:13px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after,::backdrop{transition:none!important;animation:none!important}.press{scale:1!important}}
 #textBack{margin-top:12px}
+.src .ent{white-space:normal}.ent{color:inherit;font-weight:inherit;text-decoration:underline;text-decoration-color:var(--soft);text-decoration-thickness:1px;text-underline-offset:4px}.ent:hover{text-decoration-thickness:2px}.proof table .ent{display:inline-block;padding:9px 0;margin:-9px 0}
