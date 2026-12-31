@@ -9,3 +9,4 @@ node_modules/
 .dev.vars
 spec.md
 .env.public-data
+tests/out/
