@@ -9,6 +9,26 @@ const PORTS = [8189, 8188];
 // 이 PC에서 개발 서버로 열었을 때는 개발 서버가 로컬 AI에 대신 전해 준다(scripts/serve.mjs)
 const BASES = [...(location.hostname === 'localhost' ? [`${location.origin}/comfy`] : []), ...PORTS.map((p) => `http://localhost:${p}`)];
 const MODELS = { text: ['gemma4_e4b_it_int8_convrot.safetensors', 'qwen_3_4b.safetensors'], clip: ['qwen_3_4b.safetensors', 'qwen_3_4b_fp8_mixed.safetensors'], unet: ['z_image_turbo_bf16.safetensors', 'z_image_turbo_int8_convrot.safetensors'], vae: ['ae.safetensors'] };
+// ComfyUI에 시키는 작업표. 검은 창(로컬 AI 켜기)에도 이 표를 그대로 넘겨, 사이트 창이 닫혀 있어도 폰에서 시킨 것을 똑같이 만든다
+const textGraph = (m, prompt, system, seed) => ({
+  1: { class_type: 'CLIPLoader', inputs: { clip_name: m.text, type: m.text.startsWith('qwen') ? 'lumina2' : 'stable_diffusion', device: 'default' } },
+  2: { class_type: 'PrimitiveStringMultiline', inputs: { value: system } },
+  3: { class_type: 'TextGenerateV2', inputs: { clip: ['1', 0], prompt, system_prompt: ['2', 0], max_length: 220, thinking: false, use_default_template: true, mtp: 'off', sampling_mode: 'on', 'sampling_mode.temperature': 0.6, 'sampling_mode.top_k': 40, 'sampling_mode.top_p': 0.92, 'sampling_mode.min_p': 0.05, 'sampling_mode.repetition_penalty': 1.05, 'sampling_mode.presence_penalty': 0, 'sampling_mode.seed': seed } },
+  4: { class_type: 'PreviewAny', inputs: { source: ['3', 0] } },
+});
+const imageGraph = (m, prompt, seed) => ({
+  1: { class_type: 'CLIPLoader', inputs: { clip_name: m.clip, type: 'lumina2', device: 'default' } },
+  2: { class_type: 'UNETLoader', inputs: { unet_name: m.unet, weight_dtype: 'default' } },
+  3: { class_type: 'VAELoader', inputs: { vae_name: m.vae } },
+  4: { class_type: 'CLIPTextEncode', inputs: { clip: ['1', 0], text: prompt } },
+  5: { class_type: 'ConditioningZeroOut', inputs: { conditioning: ['4', 0] } },
+  6: { class_type: 'EmptySD3LatentImage', inputs: { width: 832, height: 1040, batch_size: 1 } },
+  7: { class_type: 'ModelSamplingAuraFlow', inputs: { model: ['2', 0], shift: 3 } },
+  8: { class_type: 'KSampler', inputs: { model: ['7', 0], positive: ['4', 0], negative: ['5', 0], latent_image: ['6', 0], seed, steps: 8, cfg: 1, sampler_name: 'res_multistep', scheduler: 'simple', denoise: 1 } },
+  9: { class_type: 'VAEDecode', inputs: { samples: ['8', 0], vae: ['3', 0] } },
+  10: { class_type: 'PreviewImage', inputs: { images: ['9', 0] } },
+});
+const dice = () => Math.floor(Math.random() * 1e12);
 export class LocalAI {
   constructor() { this.base = null; this.patience = 60000; } // 이 시간 동안 응답이 없으면 멈춘 것으로 본다
   // 결과: ok | blocked(켜져 있지만 우리 사이트를 막음) | off | models(모델 없음)
@@ -35,6 +55,10 @@ export class LocalAI {
   // 개발 서버가 대신 전하다가 로컬 AI를 못 찾으면 502를 준다. 바로 부를 때처럼 연결이 끊긴 것으로 알린다
   async call(p, o) { const r = await fetch(this.base + p, { ...o, signal: AbortSignal.timeout(this.patience) }); if (r.status === 502) throw new TypeError('로컬 AI가 꺼져 있습니다'); return r; }
   async get(p) { const r = await this.call(p); if (!r.ok) throw new Error(`로컬 AI 응답 오류 ${r.status}`); return r.json(); }
+  // 검은 창에 넘길 작업표와, 검은 창과 주고받는 쪽지(ComfyUI의 사용자 파일)
+  graphs() { return { text: { nodes: textGraph(this.m, '%PROMPT%', '%SYSTEM%', '%SEED%'), out: ['4', 'text'] }, image: { nodes: imageGraph(this.m, '%PROMPT%', '%SEED%'), out: ['10', 'images'] } }; }
+  async readNote(name) { const r = await this.call('/api/userdata/' + name); return r.ok ? r.json() : null; }
+  async writeNote(name, o) { const r = await this.call('/api/userdata/' + name, { method: 'POST', body: JSON.stringify(o) }); if (!r.ok) throw new Error(`로컬 AI 응답 오류 ${r.status}`); }
   async run(prompt, onTick = () => {}) {
     const r = await this.call('/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt }) });
     if (!r.ok) throw new Error('로컬 AI가 주문을 거절했습니다: ' + (await r.text()).slice(0, 200));
@@ -50,27 +74,11 @@ export class LocalAI {
     }
   }
   async text(prompt, system, onTick) {
-    const o = await this.run({
-      1: { class_type: 'CLIPLoader', inputs: { clip_name: this.m.text, type: this.m.text.startsWith('qwen') ? 'lumina2' : 'stable_diffusion', device: 'default' } },
-      2: { class_type: 'PrimitiveStringMultiline', inputs: { value: system } },
-      3: { class_type: 'TextGenerateV2', inputs: { clip: ['1', 0], prompt, system_prompt: ['2', 0], max_length: 220, thinking: false, use_default_template: true, mtp: 'off', sampling_mode: 'on', 'sampling_mode.temperature': 0.6, 'sampling_mode.top_k': 40, 'sampling_mode.top_p': 0.92, 'sampling_mode.min_p': 0.05, 'sampling_mode.repetition_penalty': 1.05, 'sampling_mode.presence_penalty': 0, 'sampling_mode.seed': Math.floor(Math.random() * 1e12) } },
-      4: { class_type: 'PreviewAny', inputs: { source: ['3', 0] } },
-    }, onTick);
+    const o = await this.run(textGraph(this.m, prompt, system, dice()), onTick);
     return o[4].text[0];
   }
   async image(prompt, onTick) {
-    const o = await this.run({
-      1: { class_type: 'CLIPLoader', inputs: { clip_name: this.m.clip, type: 'lumina2', device: 'default' } },
-      2: { class_type: 'UNETLoader', inputs: { unet_name: this.m.unet, weight_dtype: 'default' } },
-      3: { class_type: 'VAELoader', inputs: { vae_name: this.m.vae } },
-      4: { class_type: 'CLIPTextEncode', inputs: { clip: ['1', 0], text: prompt } },
-      5: { class_type: 'ConditioningZeroOut', inputs: { conditioning: ['4', 0] } },
-      6: { class_type: 'EmptySD3LatentImage', inputs: { width: 832, height: 1040, batch_size: 1 } },
-      7: { class_type: 'ModelSamplingAuraFlow', inputs: { model: ['2', 0], shift: 3 } },
-      8: { class_type: 'KSampler', inputs: { model: ['7', 0], positive: ['4', 0], negative: ['5', 0], latent_image: ['6', 0], seed: Math.floor(Math.random() * 1e12), steps: 8, cfg: 1, sampler_name: 'res_multistep', scheduler: 'simple', denoise: 1 } },
-      9: { class_type: 'VAEDecode', inputs: { samples: ['8', 0], vae: ['3', 0] } },
-      10: { class_type: 'PreviewImage', inputs: { images: ['9', 0] } },
-    }, onTick);
+    const o = await this.run(imageGraph(this.m, prompt, dice()), onTick);
     const i = o[10].images[0];
     return (await this.call(`/view?${new URLSearchParams({ filename: i.filename, subfolder: i.subfolder, type: i.type })}`)).blob();
   }

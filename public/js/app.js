@@ -1,7 +1,7 @@
 import { computeFacts, weekLabel } from './facts.js';
 import { baseCopy, promptFor, SYSTEM, parseCopy, caption, nextCopy } from './copy.js';
 import { imagePrompt, planScenes } from './scene.js';
-import { LocalAI } from './comfy.js';
+import { LocalAI, sleep } from './comfy.js';
 import { Host, RemoteAI, paired } from './relay.js';
 import { TEMPLATES, copyTemplate, blankTemplate, cleanTemplate } from './templates.js';
 import { renderPage, loadBg, letters } from './render.js';
@@ -23,6 +23,8 @@ const saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {};
 const S = { slug: null, mode: 'example', tpl: saved.tpl || 'ballot', accents: saved.accents || {}, account: saved.account || '', work: {}, busy: false };
 // PC의 QR을 찍은 폰이면 remote가 있고, PC에 대신 시킨다
 const pair = paired(), remote = pair.token ? new RemoteAI(pair.token, (s) => pcShow(s)) : null, ai = remote || new LocalAI(); let inbox = null;
+// 폰에는 로컬 AI가 없다. 연결하기 대신 PC의 QR을 찍게 한다
+const phone = !remote && !!(navigator.userAgentData?.mobile || /Android|iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1)); $('offline').hidden = phone; $('onPhone').hidden = !phone;
 addEventListener('hashchange', () => { if (/^#pc=/.test(location.hash)) location.reload(); });
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify({ tpl: S.tpl, accents: S.accents, account: S.account })); } catch { /* 저장 못 해도 동작은 한다 */ } };
 
@@ -191,16 +193,18 @@ $('connect').onclick = async () => {
     : r.state === 'models' ? `필요한 것이 없습니다: ${r.missing.join(', ')}. "로컬 AI 켜기 파일"을 실행하면 받을 수 있습니다.`
     : '켜져 있는 로컬 AI를 찾지 못했습니다. "로컬 AI 켜기 파일"을 먼저 실행해 주세요.', true);
 };
+$('scan').onclick = async () => { const { scan } = await import('./scan.js').catch(() => ({})); if (!scan) return say('카메라 기능을 받지 못했습니다. 인터넷 연결을 확인해 주세요.', true); const token = await scan($('scanBox')); if (token) location.hash = `pc=${token}`; };
+$('scanOff').onclick = () => $('scanBox').close();
 // 폰에서도 쓰기 (PC 쪽). 어디가 끊겼는지 나눠 알린다: 이 PC의 인터넷, 사이트 서버, 로컬 AI
 let link = {}, aiOff = false;
-const shareSay = () => { $('shareState').textContent = link.state === 'retry' ? (navigator.onLine ? '사이트 서버와 이어지지 않아 다시 연결하는 중입니다.' : '인터넷이 끊겨 다시 연결하는 중입니다.') : link.state === 'moved' ? '' : aiOff ? '로컬 AI가 꺼져 있습니다. 켜면 폰에서 쓸 수 있습니다.' : link.phones ? `폰 ${link.phones}대가 연결됐습니다.` : '폰을 기다리는 중입니다.'; };
+const shareSay = () => { $('shareState').textContent = link.state === 'prep' ? '연결을 준비하는 중입니다.' : link.state === 'retry' ? (navigator.onLine ? '사이트 서버와 이어지지 않아 다시 연결하는 중입니다.' : '인터넷이 끊겨 다시 연결하는 중입니다.') : link.state === 'moved' ? '' : aiOff ? '로컬 AI가 꺼져 있습니다. 켜면 폰에서 쓸 수 있습니다.' : link.phones ? `폰 ${link.phones}대가 연결됐습니다.` : '폰을 기다리는 중입니다.'; };
 const aiIs = (on) => { aiOff = !on; $('offline').hidden = on; $('online').hidden = !on; shareSay(); };
 const alive = () => ai.get('/system_stats').then(() => true, (e) => !(e instanceof TypeError)); // 느린 것은 꺼진 것으로 보지 않는다
 const host = remote ? null : new Host(ai, (s) => {
   if (s.state === 'work') return say(s.kind === 'text' ? '폰에서 시킨 문구를 쓰는 중입니다.' : '폰에서 시킨 그림을 그리는 중입니다.', false, s.kind === 'text' ? 'write' : 'paint');
   if (s.state === 'idle') { if (!ai.base) aiIs(false); return S.busy || (s.why ? say(s.why, true) : say('폰에서 시킨 것을 만들어 보냈습니다.', false, 'done')); }
   $('shareBox').hidden = !host.on; $('shareOn').hidden = host.on; if (host.on) $('share').hidden = false;
-  link = s; shareSay();
+  link = s; shareSay(); $('shareWin').textContent = s.window ? '이 사이트 창은 닫아도 됩니다. PC와 검은 창(로컬 AI 켜기)만 켜 두세요. 폰을 이어 둔 동안 PC는 절전으로 들어가지 않습니다.' : '지금은 이 사이트 창을 열어 두어야 합니다. 위의 "로컬 AI 켜기 파일"을 새로 받아 실행하면 닫아도 됩니다.';
   if (s.state === 'moved') say('다른 창에서 폰을 연결했습니다. 이 창에서 쓰려면 "폰에서도 쓰기"를 다시 누르세요.');
 });
 async function share(auto) {
@@ -209,19 +213,19 @@ async function share(auto) {
   if (road === 404) return auto || say('지금 보는 주소는 이 PC에서만 열려서 폰을 연결할 수 없습니다. 폰 연결은 공개된 사이트에서 써 주세요.', true);
   if (!auto && !road) return say(navigator.onLine ? '사이트 서버와 이어지지 않습니다. 잠시 뒤 다시 눌러 주세요.' : '인터넷이 끊겨 있습니다. 연결한 뒤 다시 눌러 주세요.', true);
   if (!auto && !(ai.base && await alive())) { aiIs(false); return say('로컬 AI가 꺼져 있습니다. 켜고 "연결하기"를 누른 뒤에 폰을 연결해 주세요.', true); }
-  const { default: qr } = await import('./qrcode.js'); host.start(); const q = qr(0, 'M'); q.addData(host.link); q.make();
+  const { default: qr } = await import('./qrcode.js'); host.start().catch(() => {}); const q = qr(0, 'M'); q.addData(host.link); q.make();
   const n = q.getModuleCount(), k = 8, m = 4, c = $('qr'), x = c.getContext('2d'); c.width = c.height = (n + m * 2) * k; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#000';
   for (let r = 0; r < n; r++) for (let i = 0; i < n; i++) if (q.isDark(r, i)) x.fillRect((i + m) * k, (r + m) * k, k, k);
 }
 let asking = false; setInterval(async () => { // 폰을 이어 둔 동안 로컬 AI가 꺼지거나 다시 켜지면 화면에도 알린다
-  if (!host?.on || S.busy || asking) return; asking = true; const on = ai.base ? await alive() : (await ai.connect().catch(() => ({}))).state === 'ok'; asking = false; if (host.on && !S.busy && on === aiOff) aiIs(on);
+  if (!host?.on || S.busy || asking) return; asking = true; const on = ai.base ? await alive() : (await ai.connect().catch(() => ({}))).state === 'ok'; asking = false; if (host.on && !S.busy && on === aiOff) aiIs(on); if (on) host.offer();
 }, 10000);
 $('shareOn').onclick = () => share().catch(() => say('QR을 만들지 못했습니다. 새로고침한 뒤 다시 눌러 주세요.', true)); $('shareOff').onclick = () => { host.stop(); $('shareBox').hidden = true; $('shareOn').hidden = false; say('폰 연결을 끊었습니다. 전에 찍은 QR은 더 쓸 수 없습니다.'); };
 // PC의 AI로 만들기 (폰 쪽)
 function pcShow(s) {
-  const on = s === 'on', over = s === 'over'; $('pcBar').hidden = false; $('online').hidden = !on; $('offline').hidden = true; $('pcMake').hidden = !on; $('pcOff').hidden = over;
+  const on = s === 'on', over = s === 'over'; $('pcBar').hidden = false; $('online').hidden = !on; $('offline').hidden = true; $('onPhone').hidden = !over; $('pcMake').hidden = !on; $('pcOff').hidden = over;
   if (S.busy && !over) return on || say('PC와 끊겨 다시 잇는 중입니다. 이어지면 계속합니다.', false, 'connect');
-  say(on ? 'PC와 연결됐습니다. 마음에 드는 소재를 고르고 누르세요.' : over ? 'PC와 연결이 끊겼습니다. 다시 쓰려면 PC 화면의 QR을 찍어 주세요.' : s === 'pcoff' ? 'PC를 기다리는 중입니다. PC에서 이 사이트를 열어 두세요.' : s === 'full' ? '폰은 3대까지 연결할 수 있습니다. 다른 폰에서 연결을 끊어 주세요.' : 'PC와 다시 연결하는 중입니다.', over || s === 'full', on ? 'done' : over || s === 'full' ? 'fail' : 'connect');
+  say(on ? 'PC와 연결됐습니다. 마음에 드는 소재를 고르고 누르세요.' : over ? 'PC와 연결이 끊겼습니다. 다시 쓰려면 PC 화면의 QR을 찍어 주세요.' : s === 'pcoff' ? 'PC를 기다리는 중입니다. PC에서 "로컬 AI 켜기" 파일을 실행해 주세요.' : s === 'full' ? '폰은 3대까지 연결할 수 있습니다. 다른 폰에서 연결을 끊어 주세요.' : 'PC와 다시 연결하는 중입니다.', over || s === 'full', on ? 'done' : over || s === 'full' ? 'fail' : 'connect');
 }
 $('pcMake').onclick = () => { if (modeOf(S.slug) !== 'local') { document.querySelector('[name=mode][value=local]').checked = true; S.mode = 'local'; sync(); } $('both').click(); };
 $('pcOff').onclick = () => { remote.stop(); location.reload(); };
@@ -334,5 +338,5 @@ inbox = await startInbox({
 });
 if (remote) remote.dial(); else if (pair.own) say('이 PC가 연결을 받는 쪽입니다. QR은 폰으로 찍어 주세요.');
 // 전에 폰을 연결해 둔 PC면 새로고침해도 이어서 받는다
-if (host?.saved) { share(true).catch(() => {}); ai.connect().then((r) => aiIs(r.state === 'ok')).catch(() => {}); }
+if (host?.saved) Promise.race([ai.connect().then((r) => aiIs(r.state === 'ok')).catch(() => {}), sleep(4000)]).then(() => share(true)).catch(() => {});
 if (later) { opening.ready(); if (!(await inbox.open({ slug: want.slug, topic: want.topic, field: want.field, week: want.week || undefined }))) { const m = $('wait').textContent; sync(); wait(m); } }

@@ -260,16 +260,19 @@ AI를 쓰지 않고 `public/js/change.js`가 계산합니다.
 
 ## 폰에서 내 PC의 AI 쓰기
 
-PC에서 로컬 AI를 연결하고 "폰에서도 쓰기"를 누르면 QR이 나옵니다. 폰 카메라로 찍으면 폰에서 고른 소재의 문구와 그림을 PC가 만들어 폰으로 보냅니다.
+PC에서 로컬 AI를 연결하고 "폰에서도 쓰기"를 누르면 QR이 나옵니다. 폰에서 이 사이트를 열고 "QR 찍기"로 찍으면, 폰에서 고른 소재의 문구와 그림을 PC가 만들어 폰으로 보냅니다. 폰의 카메라 앱으로 찍어도 됩니다. 처음 한 번만 찍으면 다음부터는 저절로 이어집니다.
 
 ```
-폰  <-->  서버 (server/relay.mjs)  <-->  PC에 열린 사이트 (public/js/relay.js)  <-->  로컬 AI
+폰  <-->  서버 (server/relay.mjs)  <-->  PC의 검은 창 (public/local-ai/start-local-ai.bat)  <-->  로컬 AI
 ```
 
 - 서버는 문구와 그림을 저장하지 않고 전달만 합니다. 저장하는 것은 PC를 알아보는 무작위 열쇠뿐이고, 30일 동안 쓰지 않으면 지웁니다.
 - 폰은 "문구 만들기"와 "그림 만들기"만 시킬 수 있습니다. PC에서 연결을 끊으면 그 QR은 더 쓸 수 없습니다.
 - 도중에 폰 화면이 꺼지거나 인터넷이 끊겨도 다시 이어지면 하던 그림을 이어서 받습니다.
-- PC가 켜져 있고 사이트가 열려 있어야 합니다. 탭은 뒤로 숨겨도 됩니다.
+- **PC에서 사이트 창은 닫아도 됩니다.** PC와 검은 창(로컬 AI 켜기)만 켜 두면 됩니다. 사이트가 연결 정보와 작업표를 이 PC의 ComfyUI 사용자 파일에 적어 두면, 검은 창이 그것을 읽어 서버에 붙습니다. 그전에는 어디에도 연결하지 않습니다.
+- 폰을 이어 둔 동안 PC는 절전으로 들어가지 않습니다. 검은 창을 닫으면 풀립니다.
+- 예전에 받은 켜기 파일로는 검은 창이 이어 주지 못해, PC에 열린 사이트(`public/js/relay.js`)가 대신 이어 줍니다. 이때는 창을 열어 두어야 하고, 화면에서 그렇게 알려 줍니다.
+- 카메라에 비친 것은 폰 안에서만 읽고(`public/js/scan.js`) 어디에도 보내지 않습니다. 이 사이트의 QR만 받습니다.
 - 이 길은 배포한 사이트에만 있습니다. `npm run dev`로 연 주소(localhost)는 폰에서 열 수 없어, 버튼을 누르면 그렇게 알려 줍니다.
 
 ## 숫자가 GenRank와 다를 때
@@ -308,3 +311,4 @@ PC에서 로컬 AI를 연결하고 "폰에서도 쓰기"를 누르면 QR이 나�
 - 함렛(Hahmlet) 1.002에서 쓰는 글자만 고른 것 (SIL Open Font License 1.1, `public/fonts/LICENSE-Hahmlet.txt`)
 - 공공 데이터: 공정거래위원회 가맹정보, 식품의약품안전처 식품영양성분DB (공공데이터포털, 이용허락범위 제한 없음)
 - QR 만들기: qrcode-generator 2.0.4, Kazuhiko Arase (MIT, `public/js/qrcode.js`, `public/js/qrcode.LICENSE.txt`)
+- QR 읽기: jsQR 1.4.0, Cosmo Wolfe와 Jefff Nelson (Apache License 2.0, `public/js/jsqr.js`, `public/js/jsqr.LICENSE.txt`)
