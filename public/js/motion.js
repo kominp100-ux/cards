@@ -85,7 +85,7 @@ export function zoom(box) {
 
 // 누른 소재의 종이가 커지며 화면을 덮고, 그 위에 카드가 한 장씩 일어선다. 색은 바로 바꿔 두고 움직임만 뒤따르므로, 도중에 또 눌러도 어긋나지 않는다
 const GROW = 520, EASE = 'cubic-bezier(.65,0,.2,1)'; let spot, going = [];
-globalThis.document?.addEventListener('click', (e) => { const li = e.target.closest?.('#rail a[data-slug]')?.parentElement, s = li && document.getElementById('stage').getBoundingClientRect(), r = li?.getBoundingClientRect(); spot = li && { l: r.left - s.left, r: s.right - r.right, t: r.top - s.top }; }, true);
+globalThis.document?.addEventListener('click', (e) => { const li = e.target.closest?.('#rail a[data-slug]')?.parentElement, s = li && document.getElementById('stage').getBoundingClientRect(), r = li?.getBoundingClientRect(); spot = li && { l: r.left - s.left, r: s.right - r.right, t: r.top - s.top, b: s.bottom - r.bottom }; }, true);
 export function spread(paper, show = true) {
   const stage = document.getElementById('stage'), cards = document.getElementById('cards'), rail = document.getElementById('rail'), names = ['--paper', '--ink', '--mid'], look = () => { const c = getComputedStyle(stage); return Object.fromEntries(names.map((n) => [n, c.getPropertyValue(n)])); };
   going.forEach((a) => a?.cancel()); stage.querySelectorAll('#sheet,.was').forEach((e) => e.remove()); const old = look(), from = spot; spot = null;
@@ -93,8 +93,8 @@ export function spread(paper, show = true) {
   // 전에 보던 카드는 종이에 덮일 때까지 그 자리에 둔다
   const box = cards.getBoundingClientRect(), s = stage.getBoundingClientRect(), was = document.createElement('div'), figs = [...cards.children].slice(0, 5); was.className = 'was'; was.ariaHidden = 'true'; was.style.cssText = `left:${box.left - s.left}px;top:${box.top - s.top}px;width:${box.width}px;height:${box.height}px`;
   for (const f of figs) { const pic = f.firstElementChild, r = f.getBoundingClientRect(); if (!pic || r.left > box.right || r.right < box.left) continue; const c = document.createElement('canvas'); c.width = Math.round(r.width * 1.5); c.height = Math.round(r.height * 1.5); c.style.cssText = `left:${r.left - box.left}px;top:${r.top - box.top}px;width:${r.width}px;height:${r.height}px`; try { c.getContext('2d').drawImage(pic, 0, 0, c.width, c.height); was.append(c); } catch { /* 아직 그림이 없으면 남길 것도 없다 */ } }
-  const sheet = document.createElement('i'), low = s.bottom - rail.getBoundingClientRect().top, a = from || { l: s.width * .4, r: s.width * .4, t: s.height - low }; sheet.id = 'sheet'; sheet.ariaHidden = 'true'; sheet.dataset.paper = paper; stage.append(was, sheet);
-  const cut = (t, r, b, l) => `inset(${t}px ${r}px ${b}px ${l}px)`, grow = play(sheet, [{ clipPath: cut(Math.max(0, a.t), Math.max(0, a.r), low, Math.max(0, a.l)) }, { clipPath: cut(0, 0, low, 0) }], { duration: GROW, easing: EASE, fill: 'forwards' });
+  const sheet = document.createElement('i'), low = s.bottom - rail.getBoundingClientRect().top, a = from || { l: s.width * .4, r: s.width * .4, t: s.height - low, b: low }; sheet.id = 'sheet'; sheet.ariaHidden = 'true'; sheet.dataset.paper = paper; stage.append(was, sheet);
+  const cut = (...v) => `inset(${v.map((x) => `${Math.max(0, x)}px`).join(' ')} round ${v.some((x) => x > 0) ? 22 : 0}px)`, grow = play(sheet, [{ clipPath: cut(a.t, a.r, a.b, a.l) }, { clipPath: cut(0, 0, 0, 0) }], { duration: GROW, easing: EASE, fill: 'forwards' });
   const hold = play(stage, [old, { ...now, '--paper': old['--paper'] }], { duration: GROW, easing: 'linear' }), done = () => { sheet.remove(); was.remove(); }; grow.onfinish = grow.oncancel = done;
   const words = ['question', 'src'].map((id) => play(document.getElementById(id), [{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: GROW * .8, fill: 'backwards', easing: 'ease-out' }));
   // 누워 있던 카드가 아래쪽을 딛고 일어선다

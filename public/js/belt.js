@@ -5,7 +5,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)'), LAP = 13, SLOW = 70
 const gap = new Map(); // 빠진 칸이 어느 칸 뒤에 있었는지
 let rail, band, ring = [], added = [], ride = null, rest, quiet, over = false, touch = false, seen = true, feed = () => 0;
 const slugOf = (e) => e.querySelector('[data-slug]')?.dataset.slug, cells = () => [...band.querySelectorAll('.lead,li')].filter((e) => !e.matches('.ghost')), cell = (k) => cells().find((e) => slugOf(e) === k);
-const wide = () => cells()[0]?.offsetWidth || 0, room = () => ring.length * wide() - rail.clientWidth; // 한 칸의 너비, 화면에 못 들어온 너비
+const wide = () => { const c = cells()[0]; return c ? c.offsetWidth + 2 * parseFloat(getComputedStyle(c).marginLeft) : 0; }, room = () => ring.length * wide() - rail.clientWidth; // 사이를 띈 만큼까지 더한 한 칸의 너비, 화면에 못 들어온 너비
 const put = () => { const on = new Map(cells().map((e) => [slugOf(e), e])); ring.forEach((k, i) => { const e = on.get(k); if (e) e.style.order = i; }); };
 // 앞의 k칸을 뒤로 보내고 그만큼 되감는다. 보이는 모습은 그대로다
 const turn = (k) => { const n = ring.length, to = rail.scrollLeft - k * wide(); if (!k || !n || to < 0 || to > room() + 1) return; const m = ((k % n) + n) % n; ring = [...ring.slice(m), ...ring.slice(0, m)]; put(); rail.scrollLeft = to; };
@@ -26,7 +26,7 @@ export function wake(ms = 2500) { clearTimeout(rest); if (band && !calm.matches)
 // 처음부터 다시 놓는다
 export function fresh() { hold(); ring = []; rail.scrollLeft = 0; }
 
-const busy = () => over || touch || !seen || document.hidden || band.matches('.sorting') || rail.matches(':has(:focus-visible)') || rail.querySelector('.go.ok') || document.querySelector('dialog[open]');
+const busy = () => over || touch || !seen || document.hidden || band.matches('.sorting') || band.matches(':has(:focus-visible)') || rail.querySelector('.go.ok') || document.querySelector('dialog[open]');
 function go() {
   if (ride || calm.matches) return; if (busy()) return wake(900);
   if (room() < wide() + 12) { if (feed(true)) wake(900); return; } // 한 바퀴 돌 만큼 칸이 없으면 새 소재로 채운다
@@ -44,7 +44,10 @@ function halt() {
   ride = band.animate([{ transform: `translateX(${-x}px)` }, { transform: `translateX(${-x - d}px)` }], { duration: STOP, easing: 'cubic-bezier(.3,.6,.6,1)', fill: 'forwards' }); last.cancel(); ride.onfinish = () => { hold(); even(); };
 }
 
-const slide = (left) => rail.scrollTo({ left, behavior: calm.matches ? 'instant' : 'smooth' });
+// 버튼으로 넘기는 동안에는 자리를 다시 맞추지 않는다. 새 사진을 읽느라 잠깐 멈춘 것을 다 넘어간 것으로 알면 그 자리에서 멎어 버린다
+let aim = -1, late = 0;
+const slide = (left) => { aim = Math.max(0, Math.min(left, room())); late = performance.now() + 2000; rail.scrollTo({ left: aim, behavior: calm.matches ? 'instant' : 'smooth' }); };
+const settle = () => { if (ride || touch) return; if (aim >= 0 && Math.abs(rail.scrollLeft - aim) > 2 && performance.now() < late) { quiet = setTimeout(settle, 180); return; } aim = -1; even(); };
 // 다음: 새 소재 5개를 받아 그리로 넘어간다. 다 봤으면 한 화면 넘긴다. 이전: 한 화면 되돌아간다
 function forward() { hold(); turn(Math.floor(rail.scrollLeft / (wide() || 1))); added = []; const n = feed(false), i = ring.indexOf(added[0]), w = wide(); slide((n && i >= 0 ? i : Math.round(rail.scrollLeft / w) + Math.max(1, Math.floor(rail.clientWidth / w))) * w); wake(); }
 function back() { hold(); const w = wide(), p = Math.max(1, Math.floor(rail.clientWidth / w)), k = Math.min(p, Math.floor((room() - rail.scrollLeft) / w)); if (k > 0) turn(-k); slide((Math.ceil(rail.scrollLeft / w - .02) - p) * w); wake(); }
@@ -52,10 +55,11 @@ function back() { hold(); const w = wide(), p = Math.max(1, Math.floor(rail.clie
 // more(몰래)는 새 소재를 더하고 그 개수를 돌려준다
 export function startBelt(box, inner, prev, next) {
   rail = box; band = inner; lay(); next.onclick = forward; prev.onclick = back; const on = (t, f) => rail.addEventListener(t, f, { passive: true });
-  on('pointerenter', (e) => { if (e.pointerType === 'mouse') { over = true; halt(); } }); on('pointerleave', () => { over = false; wake(600); });
-  on('touchstart', () => { touch = true; hold(); even(); }); for (const t of ['touchend', 'touchcancel']) on(t, () => { touch = false; wake(); }); on('wheel', () => { if (ride) { hold(); even(); } wake(); });
-  on('scroll', () => { if (ride) return; wake(); clearTimeout(quiet); quiet = setTimeout(() => ride || touch || even(), 180); });
-  on('focusin', (e) => { if (!ride || !e.target.matches(':focus-visible')) return; hold(); e.target.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }); on('focusout', () => wake(900));
+  on('pointerover', (e) => { if (e.pointerType !== 'mouse') return; const was = over; over = !e.target.closest('.nudge'); if (over && !was) halt(); if (!over && was) wake(600); }); // 화살표 위에서는 멈추지 않는다
+  on('pointerleave', () => { over = false; wake(600); });
+  on('touchstart', () => { touch = true; aim = -1; hold(); even(); }); for (const t of ['touchend', 'touchcancel']) on(t, () => { touch = false; wake(); }); on('wheel', () => { aim = -1; if (ride) { hold(); even(); } wake(); });
+  on('scroll', () => { if (ride) return; wake(); clearTimeout(quiet); quiet = setTimeout(settle, 180); });
+  on('focusin', (e) => { if (!ride || !band.contains(e.target) || !e.target.matches(':focus-visible')) return; hold(); e.target.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }); on('focusout', () => wake(900));
   document.addEventListener('visibilitychange', () => (document.hidden ? hold() : wake(900))); calm.addEventListener('change', () => (hold(), wake()));
   new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) wake(900); else hold(); }).observe(rail); let size = rail.clientWidth; new ResizeObserver(() => { if (size === rail.clientWidth) return; size = rail.clientWidth; hold(); wake(900); }).observe(rail);
 }

@@ -88,7 +88,7 @@ export async function startInbox(app) {
     // 벨트에는 처음과 끝이 없으므로, 첫 소재부터 한 바퀴 돈 차례로 적어 둔다
     if (!sorted) { sorted = true; sortable((ring) => { const s = read(), i = Math.max(0, ring.indexOf(visible(s)[0])), order = [...ring.slice(i), ...ring.slice(0, i)]; write({ queue: [...order, ...s.queue.filter((k) => !order.includes(k))] }); topics(); }); }
     wake();
-    count($('newsN'), list.length, '개'); $('empty').hidden = !!list.length; $('empty').textContent = pool.some((x) => !isKept(now, x.slug) && (queue.includes(x.slug) || (!now.seen.includes(x.slug) && !told(now, x)))) ? '나와 있던 소재를 모두 골랐습니다. 오른쪽 위 화살표를 누르면 새 소재 5개가 나옵니다.' : NOTICE.noMore; app.marked?.();
+    count($('newsN'), list.length, '개'); $('empty').hidden = !!list.length; $('empty').textContent = pool.some((x) => !isKept(now, x.slug) && (queue.includes(x.slug) || (!now.seen.includes(x.slug) && !told(now, x)))) ? '나와 있던 소재를 모두 골랐습니다. 오른쪽 화살표를 누르면 새 소재 5개가 나옵니다.' : NOTICE.noMore; app.marked?.();
   }
   // 만든 소재를 목록에서 뺀다. 보이는 것을 다 만들었으면 접어 둔 것을 꺼낸다
   function drop(slug) {
