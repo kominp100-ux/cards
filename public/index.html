@@ -1,150 +1,97 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#ffffff">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#1f5d4a">
 <base href="/">
 <!--meta--><title>카드뉴스 생성기</title>
 <meta name="description" content="AI가 무엇을 보고 추천했는지 매주 캐내, 내 템플릿에 채운 인스타 카드뉴스로 만듭니다. 데이터 출처: GenRank.com"><!--/meta-->
 <link rel="icon" href="favicon.svg">
+<link rel="preload" href="fonts/title.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="fonts/pretendard.css">
 <style>
-/* 첫 화면의 색, 글꼴, 여백, 배치. 나머지(편집기, 근거 글, 움직임)는 style.css에 있다 */
-:root {
-  --ink: #1a1d1c;    /* 글자, 테두리, 검은 버튼 */
-  --soft: #5b6663;   /* 설명 글 */
-  --line: #c9d3d0;   /* 줄 사이 선 */
-  --edge: #7d8a86;   /* 입력 칸 테두리 */
-  --ground: #a9bbb4; /* 카드를 놓는 회녹색 바닥 */
-  --red: #d7263d;    /* 투표 도장의 빨강: 제작 버튼과 고른 것에 */
-  --pad: max(28px, env(safe-area-inset-left), env(safe-area-inset-right));
-  color-scheme: light;
-}
-* { box-sizing: border-box; min-width: 0; }
-[hidden] { display: none !important; }
-body { margin: 0; background: #fff; color: var(--ink); font: 16px/1.55 "Pretendard Variable", Pretendard, "Malgun Gothic", sans-serif; word-break: keep-all; overflow-x: clip; }
-h1 { margin: 0 0 6px; font-size: 30px; font-weight: 900; line-height: 1.15; letter-spacing: -.02em; }
-h2 { margin: 0 0 12px; font-size: 18px; font-weight: 800; }
-p { margin: 0; }
-a { color: inherit; font-weight: 700; text-underline-offset: 3px; }
-button, input, textarea { font: inherit; color: inherit; }
-button { min-height: 46px; padding: 0 18px; border: 2px solid var(--ink); border-radius: 6px; background: #fff; font-weight: 700; cursor: pointer; }
-button.main { background: var(--ink); color: #fff; }
-header { padding: 24px var(--pad) 0; }
-header p { color: var(--soft); }
-header .who { margin-bottom: 2px; font-size: 17px; font-weight: 800; }
-header .fact b { color: var(--ink); } header .fact small { font-size: 13px; white-space: nowrap; }
-/* 지금 만들 소재: 맨 위 한 줄과 빨간 "제작" */
-#now { padding: 14px var(--pad) 0; }
-#now:empty { display: none; }
-#now .lead { border-block: 2px solid var(--ink); }
-#now a[data-slug] { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 14px; align-items: center; padding: 12px 0 4px; text-decoration: none; font-weight: 400; }
-#now strong { font-size: 18px; font-weight: 800; line-height: 1.3; }
-#now a[data-slug] > span { font-size: 14px; line-height: 1.4; color: var(--soft); }
-#now .go { grid-area: 1/2/3/3; display: grid; place-items: center; min-height: 48px; padding: 0 20px; border-radius: 6px; background-color: var(--red); color: #fff; font-weight: 800; }
-/* 데이터 옆에 붙는 GenRank.com 원본 링크. 주소를 글자로 보여 주고, 길면 끝을 …로 줄인다 */
-.origin { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; min-height: 26px; padding-bottom: 6px; font-size: 14px; line-height: 1.4; font-weight: 500; color: var(--soft); text-decoration: none; }
-.origin .at { flex: 1 1 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: underline; text-underline-offset: 3px; }
-.origin::after { content: ""; position: absolute; inset: -4px 0; }
-/* 맨 위 소재: 공공 자료와 GenRank 질문 링크를 한 줄에 나란히 */
-.srcs { display: flex; column-gap: 14px; }
-.srcs .origin { flex: 1; min-width: 0; flex-wrap: nowrap; white-space: nowrap; }
-.srcs .gov { flex: none; }
-.srcs .origin .at { flex-basis: 0; }
-.srcs .gov .at { flex: none; }
-/* 내 템플릿: 네 개를 나란히, 고른 것에 빨간 도장 */
-#tplBox { padding: 16px var(--pad) 0; }
-#tplBox h2 { margin: 0; font-size: 24px; font-weight: 900; line-height: 1.25; letter-spacing: -.02em; }
-.hrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.hrow button { flex: none !important; min-height: 44px; padding: 0 14px; font-size: 15px; }
-#templates { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
-#templates button { position: relative; height: auto; padding: 5px 5px 6px; border-color: var(--ink); font-size: clamp(13px, 3.6vw, 14px); line-height: 1.3; }
-#templates canvas, #templates img { display: block; width: 100%; height: auto; aspect-ratio: 4/5; margin-bottom: 6px; }
-.stamp { position: absolute; left: 0; top: 0; width: 36px; height: 36px; border-radius: 50%; background: #fff url(favicon.svg) center/31px no-repeat; transform: rotate(-8deg); pointer-events: none; }
-/* 카드 5장: 옆으로 넘기고, 다음 카드가 살짝 보인다 */
-main { padding: 32px 0 24px; margin-top: 24px; background: var(--ground); }
-#question { padding: 0 var(--pad); font-weight: 600; }
-#question .origin { font-size: 16px; font-weight: 700; color: var(--ink); }
-#wait, #nojs { padding: 10px var(--pad) 0; font-weight: 700; }
-#wait.bad { color: #7d0f20; }
-#cards { display: flex; gap: 20px; padding: 16px var(--pad) 26px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding: var(--pad); }
-#cards figure { flex: none; width: min(78vw, 400px); margin: 0; scroll-snap-align: start; }
-#cards canvas, #cards img { display: block; width: 100%; height: auto; aspect-ratio: 4/5; background: #fff; box-shadow: 0 10px 24px rgba(26, 40, 35, .2); }
-#cards img { background: #d3deda; }
-.bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 8px var(--pad); }
-.steps { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; counter-reset: s; }
-.btn { display: inline-flex; align-items: center; min-height: 46px; padding: 0 18px; border: 2px solid var(--ink); border-radius: 6px; background: #fff; text-decoration: none; }
-/* 휴대폰과 태블릿: 한 줄로 쌓고, 제작 버튼과 첫 카드가 첫 화면에 들어오게 줄인다 */
+/* 색종이: 소재마다 종이 한 장의 색이 다르다. "제작"을 누르면 그 종이가 커지며 화면을 덮고 카드가 그 위에 선다 */
+@font-face { font-family: Title; font-weight: 900; src: url(fonts/title.woff2) format("woff2"); font-display: swap; }
+@property --paper { syntax: "<color>"; inherits: true; initial-value: #fff; }
+@property --ink { syntax: "<color>"; inherits: true; initial-value: #17191c; }
+@property --mid { syntax: "<color>"; inherits: true; initial-value: #eceff1; }
+:root { --paper: #fff; --ink: #17191c; --mid: #eceff1; --soft: #565c63; --line: #d9dde1; --edge: #868d95; --tint: #f2f4f5; --red: #c4232f; --pad: 40px; --ch: clamp(272px, calc(100dvh - 544px), 620px); }
+[data-paper] { --soft: var(--ink); background-color: var(--paper); color: var(--ink); }
+[data-paper=pine] { --paper: #1f5d4a; --ink: #ecf7d9; --mid: #15473a; }
+[data-paper=mustard] { --paper: #f2b92c; --ink: #35220a; --mid: #ffd262; }
+[data-paper=pink] { --paper: #f5b3c2; --ink: #4b1024; --mid: #ffd0da; }
+[data-paper=sky] { --paper: #a8d2ee; --ink: #0e2d46; --mid: #cbe6f8; }
+[data-paper=navy] { --paper: #2b3b7c; --ink: #e8edff; --mid: #1e2b62; }
+[data-paper=brick] { --paper: #b0341d; --ink: #fff2e2; --mid: #8c2511; }
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: #fff; color: var(--ink); font: 500 16px/1.5 "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; word-break: keep-all; overflow-wrap: anywhere; }
+h1, h2, h3, p { margin: 0; } h2 { font-size: 20px; font-weight: 800; line-height: 1.3; letter-spacing: -.01em; } a { color: inherit; } [hidden] { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+button, .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 20px; border: 0; border-radius: 99px; background-color: var(--mid); color: var(--ink); font-family: inherit; font-size: 15px; font-weight: 700; line-height: 1.25; text-align: center; text-decoration: none; cursor: pointer; }
+.main, .go { background-color: var(--ink); color: var(--paper); }
+
+#stage { position: relative; isolation: isolate; overflow: clip; }
+#stage > header, #question, .src, #cards, #tplBox, .bar, #pcBar, #shelf { position: relative; z-index: 2; }
+#stage > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; padding: 14px var(--pad) 0; }
+h1 { margin-right: 16px; font: 900 28px/1.25 Title, "Pretendard Variable", sans-serif; letter-spacing: -.03em; } .who { font-weight: 800; }
+
+main { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+#question { grid-row: 1; align-self: center; padding: 8px 24px 0 var(--pad); font-size: 15px; }
+.ask { display: block; margin-bottom: 4px; font: 900 clamp(28px, min(3.3vw, (100vw - 625px) / (var(--n, 12) * 1.03)), 54px)/1.16 Title, "Pretendard Variable", sans-serif; letter-spacing: -.03em; text-wrap: balance; }
+.origin { text-decoration: none; } .origin .at { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.src { grid-row: 3; grid-column: 2; align-self: center; max-width: 480px; padding-right: var(--pad); font-size: 13px; line-height: 1.55; } .src > a:first-child { font-weight: 800; }
+#wait, #nojs { z-index: 4; grid-column: 1/-1; margin: 10px var(--pad) 0; font-weight: 700; } #wait { grid-row: 2; place-self: center; max-width: min(84%, 430px); margin: 0; padding: 16px 24px; border-radius: 28px; background: var(--ink); color: var(--paper); } #wait.bad button { display: flex; margin-top: 12px; background-color: var(--paper); color: var(--ink); }
+#cards { grid-column: 1/-1; grid-row: 2; position: relative; display: flex; align-items: start; gap: 18px; padding: 16px var(--pad) 22px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 45%, transparent) transparent; min-height: calc(var(--ch) + 24px); }
+#cards figure { flex: none; width: calc(var(--ch) * .8); margin: 0; background: #fff; box-shadow: 0 16px 22px -12px rgba(0, 0, 0, .42); transform-origin: 50% 100%; } #cards :is(img, canvas) { display: block; width: 100%; height: auto; aspect-ratio: 4/5; }
+
+#tplBox { grid-row: 1; grid-column: 2; align-self: end; display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: 4px 18px; max-width: 536px; padding: 4px var(--pad) 0 0; }
+#strip { position: relative; display: flex; gap: 10px; padding: 5px 5px 9px; margin: -5px; } #templates { display: contents; }
+#templates button, #photoBtn, #tplCopy { flex: none; display: block; width: 56px; min-height: 0; padding: 0; border-radius: 0; background: none; font-size: 13px; font-weight: 600; line-height: 1.25; text-align: center; white-space: nowrap; overflow-x: clip; text-overflow: ellipsis; cursor: pointer; }
+#strip :is(img, canvas, .box) { display: block; width: 56px; height: 70px; margin-bottom: 6px; } .box { display: grid !important; place-items: center; background: var(--mid); } .box svg { width: 24px; height: 24px; fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+#templates [aria-checked=true] { font-weight: 800; } .stamp { position: absolute; left: 0; top: 0; width: 64px; height: 78px; border: 3px solid var(--ink); pointer-events: none; }
+#photoBtn { position: relative; } #photoBtn input { position: absolute; inset: 0; opacity: 0; width: 100%; font-size: 0; cursor: pointer; }
+#tplBox:has(#templates button:nth-child(5)) h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#tplMine { display: flex; gap: 6px; margin: 0; } #photoNote { flex-basis: 100%; font-size: 14px; text-align: right; } #photoNote:empty { display: none; }
+.bar { grid-row: 3; grid-column: 1; display: flex; align-items: center; gap: 16px; min-height: 84px; padding: 0 20px 0 var(--pad); } .steps { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; } #done { font-size: 14px; font-weight: 700; } #done:empty { display: none; }
+
+#shelf { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; } .shead { display: contents; } .shead h2 { padding: 12px 18px 12px var(--pad); } .keep { position: absolute; z-index: 2; left: 8px; bottom: 8px; min-height: 44px; padding: 0 14px; border-radius: 99px; background-color: var(--paper); color: var(--ink); font-size: 15px; font-weight: 800; } #toKeep { gap: 5px; min-height: 44px; padding: 0 16px; border-radius: 99px; font-size: 15px; font-weight: 800; white-space: nowrap; } @media (min-width: 960px) { #shelf:has(#toKeep:not([hidden])) #inNote { margin-right: calc(var(--pad) + 212px); } } @media (max-width: 359px) { #shelf:has(#toKeep:not([hidden])) #newsN { display: none; } } .more5 { grid-area: 1/2; justify-self: end; display: flex; gap: 8px; padding-right: var(--pad); } .fact { grid-area: 1/2; max-width: calc(100% - 320px); font-size: 14px; } .fact small { font-size: 13px; } #rail { grid-column: 1/-1; min-width: 0; } #newsN { font-size: 15px; font-weight: 600; } #inNote { grid-area: 1/2; justify-self: end; margin-right: calc(var(--pad) + 112px); font-size: 14px; font-weight: 700; } #inNote:empty { display: none; }
+.shead button { min-height: 44px; } .nudge { width: 44px; padding: 0; } .nudge svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+#rail { position: relative; display: flex; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; } #rail::-webkit-scrollbar { display: none; } #belt { flex: none; display: flex; } #now, #news, #news ul { display: contents; } #empty { align-self: center; padding: 24px var(--pad); }
+#rail :is(.lead, li) { position: relative; flex: none; display: grid; width: 420px; min-height: 196px; list-style: none; } #rail :is(.lead, li) > * { grid-area: 1/1; min-width: 0; }
+#rail a[data-slug] { display: grid; grid-template: auto 1fr / 140px minmax(0, 1fr) auto; text-decoration: none; } #rail strong { grid-area: 1/2; } .go { grid-area: 1/3; }
+.ph { grid-area: 1/1/3/2; background-size: cover; background-position: 50% 50%; } #rail strong { padding: 14px 8px 0 18px; font-size: 20px; font-weight: 800; line-height: 1.3; } #rail a[data-slug] > span { grid-area: 2/2/3/4; padding: 6px 18px 62px; font-size: 15px; line-height: 1.45; }
+#rail strong :is(small, em) { display: block; font-size: 13px; font-style: normal; font-weight: 600; } .go { display: grid; align-content: center; align-self: start; place-items: center; width: 78px; min-height: 44px; margin: 12px 14px 0 0; border-radius: 99px; font-size: 15px; font-weight: 800; }
+.srcs { align-self: end; display: grid; margin-left: 140px; padding: 0 14px 10px 18px; font-size: 13px; } .srcs a { overflow: hidden; padding: 2px 0; white-space: nowrap; text-overflow: ellipsis; }
+
+@media (min-width: 960px) and (max-height: 700px) { #stage > header { padding-top: 8px; } .ask { font-size: clamp(26px, min(34px, (100vw - 625px) / (var(--n, 12) * 1.03)), 34px); } #question { padding-top: 2px; } #cards { padding-block: 10px 14px; } .shead h2 { padding-block: 6px; } }
+@media (min-width: 960px) and (max-width: 1239px) { .fact { display: none; } #tplBox h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .steps button, .steps .btn { padding: 0 14px; } .src { max-width: 320px; } }
 @media (max-width: 959px) {
-  header { padding-top: 10px; }
-  h1 { font-size: 26px; margin-bottom: 2px; }
-  header p { font-size: 15px; line-height: 1.4; }
-  header .who { font-size: 16px; }
-  #now { padding-top: 8px; }
-  #now a[data-slug] { padding: 9px 0 2px; }
-  #tplBox { padding-top: 10px; }
-  #tplBox h2 { font-size: 21px; }
-  main { display: flex; flex-direction: column; margin-top: 4px; padding-top: 4px; }
-  #cards { padding-block: 10px 18px; }
-  #cards figure { width: min(64vw, 400px); }
-  #question { order: 1; padding-top: 14px; }
-}
-/* 폭 599px까지: "카드 저장"은 한 줄 가득, 나머지 둘은 아래에 나란히 */
-@media (max-width: 599px) {
-  :root { --pad: max(20px, env(safe-area-inset-left), env(safe-area-inset-right)); }
-  .steps { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
-  .steps li:first-child { grid-column: 1/-1; }
-  .steps li > * { width: 100%; justify-content: center; padding: 0 6px; }
-  .steps li + li > * { font-size: 15px; }
-  .steps #save { min-height: 52px; }
-}
-/* 폭 960px부터: 왼쪽 420px에서 고르고, 오른쪽에 카드가 늘 떠 있다 */
-@media (min-width: 960px) {
-  body { display: grid; grid-template-columns: 420px minmax(0, 1fr); grid-template-rows: repeat(7, auto) 1fr; min-height: 100vh; }
-  header, #now, #tplBox, #news, #auto, #controls, #read, #more { grid-column: 1; }
-  main { grid-column: 2; grid-row: 1/9; position: sticky; top: 0; height: 100vh; margin: 0; display: flex; flex-direction: column; justify-content: center; gap: 8px; }
-  /* 카드 자리는 위아래 글을 뺀 나머지를 모두 쓰고(가장 클 때 카드 700 + 여백 42 + 스크롤 막대 15), 카드는 그 자리에 딱 맞춘다. 글이 몇 줄이든 잘리지 않는다 */
-  #cards { flex: 1 1 0; max-height: 757px; container-type: size; gap: 28px; padding-inline: 48px; scroll-padding: 48px; }
-  #cards figure { width: max(160px, min(100cqh * .8, 100cqw, 560px)); }
-  .bar, #question { padding-inline: 48px; }
+  :root { --pad: 20px; }
+  #stage > header { display: block; padding-top: 10px; } h1 { font-size: 24px; } #stage > header p { font-size: 15px; line-height: 1.42; }
+  main { display: flex; flex-direction: column; } #question { align-self: auto; padding: 6px var(--pad) 0; } .ask { margin: 0; font-size: clamp(20px, (100vw - 40px) / (var(--n, 12) * 1.01), 27px); letter-spacing: -.045em; } #question > :is(span, a) { display: none; }
+  #cards { min-height: calc(min(62vw, 400px) * 1.25 + 28px); gap: 14px; padding: 10px var(--pad) 18px; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding-left: var(--pad); } #cards::-webkit-scrollbar { display: none; } #cards figure { width: min(62vw, 400px); scroll-snap-align: start; }
+  #wait { position: absolute; z-index: 4; left: 50%; top: 260px; width: max-content; translate: -50% 0; }
+  #tplBox { order: 1; display: block; align-self: auto; max-width: none; padding: 0; } #tplBox h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } #strip { gap: 8px; margin: -5px 0 3px; padding-inline: var(--pad); overflow-x: auto; scrollbar-width: none; } #strip::-webkit-scrollbar { display: none; }
+  #templates button, #photoBtn, #tplCopy { flex: 1 0 50px; width: 50px; } #strip :is(img, canvas, .box) { width: 50px; height: 62px; margin-inline: auto; } .stamp { width: 58px; height: 70px; } #tplMine, #photoNote { margin: 4px var(--pad) 8px; }
+  .bar { order: 2; flex-wrap: wrap; gap: 8px; min-height: 0; padding: 0 var(--pad); } #pcBar { order: 3; } .steps { flex: 1 0 100%; flex-wrap: wrap; } .steps li { flex: 1; } .steps li:first-child { flex-basis: 100%; } .steps :is(button, .btn) { width: 100%; padding: 0 8px; } .steps #save { min-height: 50px; font-size: 16px; } #done { text-align: left; }
+  .src { order: 4; max-width: none; padding: 10px var(--pad) 0; align-self: auto; }
+  .shead h2 { padding: 6px 8px 6px var(--pad); } .fact { grid-area: auto; grid-column: 1/-1; max-width: none; padding: 12px var(--pad) 14px; } #inNote { grid-area: auto; grid-column: 1/-1; justify-self: start; margin: 0 var(--pad) 8px; }
+  #rail :is(.lead, li) { width: 330px; min-height: 172px; } #rail a[data-slug] { grid-template-columns: 96px minmax(0, 1fr) auto; } #rail strong { padding: 12px 6px 0 14px; font-size: 18px; } #rail a[data-slug] > span { padding: 6px 14px 58px; } .go { width: 72px; margin: 10px 10px 0 0; } .srcs { margin-left: 96px; padding: 0 10px 8px 14px; }
 }
 </style>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <a class="skip" id="skip" href="#cards">카드로 건너뛰기</a>
+<div id="stage" data-paper="pine">
 <header>
   <h1>카드뉴스 생성기</h1>
   <p class="who">일요일 밤, 올릴 카드뉴스를 아직 못 정했다면</p>
   <p>AI 추천의 근거를 캐내 인스타 카드로 만듭니다.</p>
-  <p class="fact"><!--fact-->질문 339개, AI 6곳이 모두 함께 본 글 <b>0개</b> <small>12월 20일 주</small><!--/fact--></p>
 </header>
 
-<section id="now" aria-label="지금 만들 소재"><!--now--><!--/now--></section>
-
-<section id="tplBox" aria-labelledby="h-tpl">
-  <div class="hrow"><h2 id="h-tpl">내 템플릿</h2><button id="tplCopy">디자인 고치기</button></div>
-  <div id="templates" role="radiogroup" aria-labelledby="h-tpl"><!--thumbs-->
-    <button type="button" data-id="ballot" role="radio" aria-checked="true" tabindex="0"><img src="first/ballot.webp" width="240" height="300" alt="">투표용지</button>
-    <button type="button" data-id="magazine" role="radio" aria-checked="false" tabindex="-1"><img src="first/magazine.webp" width="240" height="300" alt="">매거진</button>
-    <button type="button" data-id="poster" role="radio" aria-checked="false" tabindex="-1"><img src="first/poster.webp" width="240" height="300" alt="">벽보</button>
-    <button type="button" data-id="chat" role="radio" aria-checked="false" tabindex="-1"><img src="first/chat.webp" width="240" height="300" alt="">대화창</button>
-  <!--/thumbs--></div>
-  <label class="file" id="photoBtn" for="tplPhoto"><span>내 배경으로 만들기 <small>글자 뺀 그림 1장이나 5장</small></span><input type="file" id="tplPhoto" accept="image/png,image/jpeg,image/webp" multiple></label>
-  <p id="photoNote" class="soft" role="status"></p>
-  <div class="row" id="tplMine" hidden><button id="tplEdit">편집</button><button id="tplExport">파일로 저장</button><button id="tplDelete">삭제</button></div>
-  <details id="tplMore"><summary>빈 템플릿, 색, 계정 이름</summary>
-    <p class="soft">칸을 끌어 내 디자인으로 만들 수 있습니다. 한 번만 만들어 두면, 소재를 바꿔도 디자인은 그대로이고 내용만 새로 채워집니다.</p>
-    <div class="row"><button id="tplBlank">빈 템플릿 만들기</button></div>
-    <div class="row">
-      <label for="accent">강조색 <input type="color" id="accent"></label>
-      <label for="account" class="grow">계정 이름 <input type="text" id="account" placeholder="@my_account" maxlength="24" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-    </div>
-    <label class="link" for="tplImport">템플릿 파일 불러오기<input type="file" id="tplImport" accept=".json,application/json"></label>
-  </details>
-</section>
-
 <main aria-label="카드 미리보기">
-  <p id="question"><!--question-->"맛있는 캡슐 커피 추천해 줘"라고 AI 6곳에 물은 답. <a class="origin" href="https://www.genrank.com/ko-kr/q/food-coffee-best-capsule-coffee" target="_blank" rel="noopener">GenRank.com에서 이 질문 보기 <span class="at">genrank.com/ko-kr/q/food-coffee-best-capsule-coffee</span></a><!--/question--></p>
+  <p id="question"><!--question--><strong class="ask" style="--n:11.9">“맛있는 캡슐 커피 추천해 줘”</strong> <span>라고 AI 6곳에 물은 답.</span> <a class="origin" href="https://www.genrank.com/ko-kr/q/food-coffee-best-capsule-coffee" target="_blank" rel="noopener">GenRank.com에서 이 질문 보기 <span class="at">genrank.com/ko-kr/q/food-coffee-best-capsule-coffee</span></a><!--/question--></p>
   <p id="wait" role="status">카드를 그리는 중입니다.</p>
   <noscript><style>#wait{display:none}</style><p id="nojs">자바스크립트가 꺼져 있어 카드를 새로 만들 수 없습니다. 카드에 담긴 내용은 "이 카드의 근거 보기"를 누르면 글로 볼 수 있습니다.</p></noscript>
   <script>
@@ -175,7 +122,7 @@ main { padding: 32px 0 24px; margin-top: 24px; background: var(--ground); }
     <figure><img src="first/4.webp" width="800" height="1000" loading="lazy" alt="카드 4/5. 네이버 AI 탭의 실제 답변. 네스프레소 오리지널 머신을 쓰신다면 볼루토와 마일드 셀렉션을 추천해요. 볼루토는 아메리카노용이고, 마일드 셀렉션은 여러 맛을 골라 마실 수 있는 구성입니다."></figure>
     <figure><img src="first/5.webp" width="800" height="1000" loading="lazy" alt="카드 5/5. 여러분은 무엇을 보고 고르나요? 댓글로 알려 주세요"></figure>
   <!--/first--></div>
-  <template id="ahead"><!--ahead--><link rel="modulepreload" href="js/facts.js"><link rel="modulepreload" href="js/trace.js"><link rel="modulepreload" href="js/change.js"><link rel="modulepreload" href="js/official.js"><link rel="modulepreload" href="js/official-data.js"><link rel="modulepreload" href="js/copy.js"><link rel="modulepreload" href="js/scene.js"><link rel="modulepreload" href="js/comfy.js"><link rel="modulepreload" href="js/relay.js"><link rel="modulepreload" href="js/templates.js"><link rel="modulepreload" href="js/story.js"><link rel="modulepreload" href="js/render.js"><link rel="modulepreload" href="js/editor.js"><link rel="modulepreload" href="js/motion.js"><link rel="modulepreload" href="js/backdrop.js"><link rel="modulepreload" href="js/store.js"><link rel="modulepreload" href="js/inbox.js"><link rel="modulepreload" href="js/pick.js"><link rel="modulepreload" href="js/read.js"><link rel="modulepreload" href="js/notice.js"><link rel="preload" href="data/questions.json" as="fetch" crossorigin><link rel="preload" href="examples/examples.json" as="fetch" crossorigin><link rel="preload" href="pictures/list.json" as="fetch" crossorigin><link rel="preload" href="api/changes" as="fetch" crossorigin><!--/ahead--></template>
+  <template id="ahead"><!--ahead--><link rel="modulepreload" href="js/facts.js"><link rel="modulepreload" href="js/trace.js"><link rel="modulepreload" href="js/change.js"><link rel="modulepreload" href="js/official.js"><link rel="modulepreload" href="js/official-data.js"><link rel="modulepreload" href="js/copy.js"><link rel="modulepreload" href="js/scene.js"><link rel="modulepreload" href="js/comfy.js"><link rel="modulepreload" href="js/relay.js"><link rel="modulepreload" href="js/templates.js"><link rel="modulepreload" href="js/story.js"><link rel="modulepreload" href="js/render.js"><link rel="modulepreload" href="js/editor.js"><link rel="modulepreload" href="js/motion.js"><link rel="modulepreload" href="js/paper.js"><link rel="modulepreload" href="js/belt.js"><link rel="modulepreload" href="js/backdrop.js"><link rel="modulepreload" href="js/store.js"><link rel="modulepreload" href="js/inbox.js"><link rel="modulepreload" href="js/pick.js"><link rel="modulepreload" href="js/read.js"><link rel="modulepreload" href="js/notice.js"><link rel="preload" href="data/questions.json" as="fetch" crossorigin><link rel="preload" href="examples/examples.json" as="fetch" crossorigin><link rel="preload" href="pictures/list.json" as="fetch" crossorigin><link rel="preload" href="api/changes" as="fetch" crossorigin><!--/ahead--></template>
   <script>
   // 위의 카드 5장은 미리 그려 둔 그림이다. 프로그램과 글꼴을 다 받으면 app.js가 진짜 카드로 바꾼다
   (() => {
@@ -190,6 +137,19 @@ main { padding: 32px 0 24px; margin-top: 24px; background: var(--ground); }
     Object.assign(opening, { slow: '인터넷이 느려 저장과 제작을 준비하는 중입니다.', stuck: '30초가 지나도 저장과 제작이 준비되지 않습니다. 인터넷 연결을 확인하고 다시 열어 주세요.', failed: '저장과 제작을 준비하지 못했습니다. 인터넷 연결을 확인하고 다시 열어 주세요.' });
   })();
   </script>
+  <section id="tplBox" aria-labelledby="h-tpl">
+    <h2 id="h-tpl">내 템플릿</h2>
+    <div id="strip"><div id="templates" role="radiogroup" aria-labelledby="h-tpl"><!--thumbs-->
+    <button type="button" data-id="ballot" role="radio" aria-checked="true" tabindex="0"><img src="first/ballot.webp" width="240" height="300" alt="">투표용지</button>
+    <button type="button" data-id="magazine" role="radio" aria-checked="false" tabindex="-1"><img src="first/magazine.webp" width="240" height="300" alt="">매거진</button>
+    <button type="button" data-id="poster" role="radio" aria-checked="false" tabindex="-1"><img src="first/poster.webp" width="240" height="300" alt="">벽보</button>
+    <button type="button" data-id="chat" role="radio" aria-checked="false" tabindex="-1"><img src="first/chat.webp" width="240" height="300" alt="">대화창</button>
+  <!--/thumbs--></div>
+      <label id="photoBtn" for="tplPhoto" title="글자 뺀 그림 1장이나 5장"><span class="box"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>내 배경<input type="file" id="tplPhoto" accept="image/png,image/jpeg,image/webp" multiple aria-describedby="photoHow"></label>
+      <button type="button" id="tplCopy" aria-label="디자인 고치기"><span class="box"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19zM13.5 7l3.5 3.5"/></svg></span>고치기</button></div>
+    <div id="tplMine" hidden><button id="tplEdit">편집</button><button id="tplExport">파일로 저장</button><button id="tplDelete">삭제</button></div>
+    <p id="photoNote" role="status"></p>
+  </section>
   <div class="bar">
     <ol class="steps" aria-label="올리는 순서"><li><button id="save" class="main">카드 저장</button></li><li><button id="caption">게시글 문구 복사</button></li><li><a class="btn" href="https://www.instagram.com/" target="_blank" rel="noopener">인스타그램 열기</a></li></ol>
     <span id="done" role="status"></span>
@@ -198,20 +158,14 @@ main { padding: 32px 0 24px; margin-top: 24px; background: var(--ground); }
   <p class="src" id="src"><!--source-->출처: <a href="https://www.genrank.com/ko-kr/q/food-coffee-best-capsule-coffee" target="_blank" rel="noopener">GenRank.com</a>, 2026년 12월 20일 주 기준. AI의 답변을 모은 것이며 특정 브랜드를 추천하지 않습니다. GenRank.com 페이지: 분야 <a class="ent" href="https://www.genrank.com/ko-kr/c/products-food-coffee" target="_blank" rel="noopener">커피</a>, 먼저 꼽힌 이름 <a class="ent" href="https://www.genrank.com/ko-kr/e/아르페지오" target="_blank" rel="noopener">아르페지오</a>.<!--/source--></p>
 </main>
 
-<section id="news" aria-label="이번 주에 채울 소재"><!--news--><!--/news--></section>
-
-<section id="auto" aria-label="소재 예약">
-  <p id="empty" class="soft" hidden>찾아 둔 소재를 모두 만들었습니다.</p>
-  <button id="moreTopics">다른 소재 5개 더 보기</button>
-  <p id="inNote" role="status"></p>
-  <h2 id="h-auto">소재 예약</h2>
-  <div id="times" class="chips small" role="group" aria-label="예약한 시간"></div>
-  <div class="row"><label for="newTime" class="grow">매일 받을 시간 <input type="time" id="newTime" value="09:00"></label><button id="addTime" class="main">예약</button></div>
-  <p class="soft" id="timeNote"></p>
-  <details class="fold" id="foldMade" hidden><summary><h2 id="h-in">만든 카드 <span id="madeN"></span></h2></summary>
-  <ul id="inbox" aria-labelledby="h-in"></ul></details>
+<section id="shelf" aria-labelledby="h-news">
+  <div class="shead"><h2 id="h-news">찾아 둔 소재 <span id="newsN"></span></h2><p id="inNote" role="status"></p><div class="more5"><button type="button" id="toKeep" hidden>보관 <span id="toKeepN"></span></button><button type="button" class="nudge" id="railPrev" aria-label="앞 소재 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" class="nudge" id="railNext" aria-label="새 소재 5개 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div></div>
+  <div id="rail"><div id="belt"><div id="now"><!--now--><!--/now--></div><div id="news"><!--news--><!--/news--></div></div><p id="empty" hidden></p></div>
+  <p class="fact"><!--fact-->질문 339개, AI 6곳이 모두 함께 본 글 <b>0개</b> <small>12월 20일 주</small><!--/fact--></p>
 </section>
+</div>
 
+<div id="desk">
 <div id="controls">
   <section aria-labelledby="h-make">
     <h2 id="h-make">문구와 그림</h2>
@@ -257,9 +211,33 @@ main { padding: 32px 0 24px; margin-top: 24px; background: var(--ground); }
       <label for="scene"><span id="sceneNo"></span>그림 설명 (영어) <textarea id="scene" rows="2" maxlength="300"></textarea></label>
       <details id="shotBox"><summary>다른 장의 그림 설명 고치기</summary><div id="shots"></div></details>
     </div>
+    <details id="tplMore"><summary>빈 템플릿, 색, 계정 이름</summary>
+    <p class="soft" id="photoHow">"내 배경"에는 글자를 뺀 그림을 1장이나 5장 올리세요.</p>
+    <p class="soft">칸을 끌어 내 디자인으로 만들 수 있습니다. 한 번만 만들어 두면, 소재를 바꿔도 디자인은 그대로이고 내용만 새로 채워집니다.</p>
+    <div class="row"><button id="tplBlank">빈 템플릿 만들기</button></div>
+    <div class="row">
+      <label for="accent">강조색 <input type="color" id="accent"></label>
+      <label for="account" class="grow">계정 이름 <input type="text" id="account" placeholder="@my_account" maxlength="24" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    </div>
+    <label class="link" for="tplImport">템플릿 파일 불러오기<input type="file" id="tplImport" accept=".json,application/json"></label>
+  </details>
   </section>
 </div>
 
+<section id="auto" aria-label="소재 예약">
+  <h2 id="h-auto">소재 예약</h2>
+  <!--shelf--><!--/shelf-->
+  <div id="times" class="chips small" role="group" aria-label="예약한 시간"></div>
+  <div class="row"><label for="newTime" class="grow">매일 받을 시간 <input type="time" id="newTime" value="09:00"></label><button id="addTime" class="main">예약</button></div>
+  <p class="soft" id="timeNote"></p>
+  <p id="timeSay" role="status"></p>
+  <details class="fold" id="foldKeep" hidden><summary><h2 id="h-keep">보관한 소재 <span id="keepN"></span></h2></summary>
+  <ul id="keep" aria-labelledby="h-keep"></ul></details>
+  <details class="fold" id="foldMade" hidden><summary><h2 id="h-in">만든 카드 <span id="madeN"></span></h2></summary>
+  <ul id="inbox" aria-labelledby="h-in"></ul></details>
+</section>
+
+<div>
 <article id="read" aria-label="카드에 담긴 내용과 근거"><!--read--><details><summary>이 카드의 근거 보기</summary>
 <h2>네이버 AI 탭이 든 근거, 9개 모두 쇼핑 상품</h2>
 <p class="soft">카드에 담긴 내용과 근거입니다. 숫자와 이름은 AI가 아니라 코드가 GenRank 데이터에서 계산했습니다.</p>
@@ -279,6 +257,8 @@ main { padding: 32px 0 24px; margin-top: 24px; background: var(--ground); }
   <ul><!--week--><!--/week--></ul></details></nav>
   <details id="helpBox"><summary>느리거나 안 될 때</summary><!--help--><!--/help--></details>
 </div>
+</div>
+</div>
 
 <dialog id="editor" aria-label="템플릿 편집기">
   <div class="ebar">
@@ -296,7 +276,7 @@ main { padding: 32px 0 24px; margin-top: 24px; background: var(--ground); }
         <p>미리캔버스 같은 곳에서 만든 그림을 올릴 수 있습니다. 1080×1350 크기가 딱 맞습니다.</p>
       </section>
     </div>
-    <div class="stagebox"><div id="edStage"><canvas id="edCanvas"></canvas><div id="edOver"></div></div></div>
+    <div class="stagebox" data-paper="pine"><div id="edStage"><canvas id="edCanvas"></canvas><div id="edOver"></div></div></div>
   </div>
   <div class="pages"><div id="edPages"></div>
     <div class="pbtn"><button id="pgAdd">장 추가</button><button id="pgCopy">이 장 복사</button><button id="pgLeft" aria-label="이 장을 앞으로">◀ 앞으로</button><button id="pgRight" aria-label="이 장을 뒤로">뒤로 ▶</button><button id="pgDel">이 장 삭제</button></div>

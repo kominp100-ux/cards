@@ -1,10 +1,11 @@
 // 첫 HTML에 카드 내용을 글자로 넣고, 소재마다 주소(/q/소재)를 만든다. 검색엔진과 화면 낭독기는 캔버스 그림을 읽지 못한다.
 import { usable, splitNames, cardNames } from '../public/js/pick.js';
 import { baseCopy } from '../public/js/copy.js';
-import { NEWS, hook, esc, originHtml, govHtml, readHtml, newsHtml, topNow, questionHtml, sourceHtml, pageTitle } from '../public/js/read.js';
+import { NEWS, hook, esc, originHtml, govHtml, readHtml, newsHtml, shelfHtml, topNow, questionHtml, sourceHtml, pageTitle } from '../public/js/read.js';
 import { changeTitle, attach } from '../public/js/change.js';
 import { topicsOf, factHtml, FIRST as HOME } from '../public/js/trace.js';
 import { helpHtml } from '../public/js/notice.js';
+import { paperOf } from '../public/js/paper.js';
 import { Collector, newsOf } from './collector.mjs';
 const HEAD = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'DENY' };
 
@@ -44,10 +45,11 @@ ${topic || home ? `<link rel="canonical" href="${esc(addr)}">` : ''}${p || home 
 <meta property="og:image" content="${esc(image)}"><meta property="og:image:width" content="${size[0]}"><meta property="og:image:height" content="${size[1]}"><meta name="twitter:card" content="summary_large_image">`);
   if (!home) html = swap(html, 'first', '').replace(/<!--thumbs-->[\s\S]*?<!--\/thumbs-->/, (s) => s.replace(/<img[^>]*>/g, '<canvas width="4" height="5"></canvas>')); // 미리 그린 카드는 첫 화면의 것이다
   if (!home) html = html.replace('<body>', `<body data-slug="${esc(topic ? slug : '')}" data-topic="${esc(topic || '')}" data-text="${esc(p?.f.question || known?.text || '')}" data-field="${esc(p?.field || known?.field || '')}" data-week="${ch?.prev?.week === p?.f.week && (p?.f.trace || p?.f.change) ? p.f.week : ''}" data-now="${esc(p?.f.week || '')}">`);
+  if (!home && slug) html = html.replaceAll('data-paper="pine"', `data-paper="${paperOf(slug)}"`); // 소재의 종이색. 소재 줄을 넣기 전에 바꾼다
   if (p && !home) { html = swap(html, 'question', questionHtml(p.f)); html = swap(html, 'source', sourceHtml(p.f)); html = swap(html, 'read', readHtml(p.f, p.title, p.exact)); }
   // 첫 화면의 질문, 출처, 근거는 미리 그린 카드와 같은 자료로 index.html에 적혀 있다. 새 주의 숫자를 넣으면 카드와 어긋난다
   const fact = ch?.fact || ch?.prev?.fact; if (fact) html = swap(html, 'fact', factHtml(fact));
-  html = swap(html, 'help', helpHtml()); html = swap(html, 'news', newsHtml(ch)); html = swap(html, 'now', topNow(ch));
+  html = swap(html, 'help', helpHtml()); html = swap(html, 'news', newsHtml(ch)); html = swap(html, 'shelf', shelfHtml(ch)); html = swap(html, 'now', topNow(ch));
   // 첫 화면에 다 못 실은 바뀐 답을 먼저, 그다음 답이 갈린 소재
   const all = topicsOf(ch), more = all.slice(NEWS, NEWS + 6).map((x) => ({ slug: x.slug, topic: x.topic, title: x.line || changeTitle(x) })), used = new Set(all.slice(0, NEWS + 6).map((x) => x.slug));
   html = swap(html, 'week', weekHtml([...more, ...list.filter((x) => !used.has(x.slug) && (!ch || x.week === ch.week || !more.length))], slug));

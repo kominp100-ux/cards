@@ -4,6 +4,7 @@ import { weekLabel } from './facts.js';
 import { changeTitle, changeStory } from './change.js';
 import { flatTitle, traceStory, kindOf, topicsOf, noteOf, partsOf, hasOf } from './trace.js';
 import { agencyOf } from './official.js';
+import { paperOf } from './paper.js';
 const SITE = 'https://www.genrank.com/ko-kr/';
 export const GENRANK = SITE + 'q/';
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -17,10 +18,10 @@ const page = (kind, key, text) => `<a class="ent" href="${SITE}${kind}/${esc(Str
 export const nameHtml = (f, n) => (f.ent?.[n] ? page('e', f.ent[n], n) : esc(n));
 const namesHtml = (f, l) => l.map((n) => nameHtml(f, n)).join(', ');
 const pagesHtml = (f) => { const l = [...(f.cat ? [`분야 ${page('c', f.cat[0], f.cat[1])}`] : []), ...(f.ent?.[f.leader] ? [`먼저 꼽힌 이름 ${nameHtml(f, f.leader)}`] : [])]; return l.length ? ` GenRank.com 페이지: ${l.join(', ')}.` : ''; };
-export const questionHtml = (f) => `"${esc(f.question)}"라고 AI ${f.M}곳에 물은 답. ${originHtml(f.slug, 'GenRank.com에서 이 질문 보기')}`;
+export const questionHtml = (f) => `<strong class="ask" style="--n:${wide(f.question)}">“${esc(f.question)}”</strong> <span>라고 AI ${f.M}곳에 물은 답.</span> ${originHtml(f.slug, 'GenRank.com에서 이 질문 보기')}`;
 export const sourceHtml = (f) => `출처: ${link(f.slug, 'GenRank.com')}, ${esc(weekLabel(f.week))}. ${f.trace?.kind === 'official' ? `숫자는 <a href="${esc(f.trace.url)}" target="_blank" rel="noopener">${esc(f.trace.src)}</a>. ` : ''}AI의 답변을 모은 것이며 특정 브랜드를 추천하지 않습니다.${pagesHtml(f)}`;
 
-const md = (w) => { const [, m, d] = w.split('-'); return `${+m}월 ${+d}일`; };
+export const md = (w) => { const [, m, d] = w.split('-'); return `${+m}월 ${+d}일`; };
 // 바뀐 답의 근거: AI마다 4주 동안의 첫 답
 export function changeHtml(c, f = {}) {
   const st = changeStory(c);
@@ -38,21 +39,23 @@ export function traceHtml(f) {
 <h3>${esc(s.top.head)}: ${esc(f.topic)}</h3><ul>${partsOf(t).map((k) => `<li>${esc(k.name)} <span>${k.p}%, ${k.n}개</span></li>`).join('')}</ul><p class="from">${esc(hasOf(t))}. AI들이 답에 적은 근거 ${t.total}개를 세었습니다. 사이트 종류는 GenRank.com이 나눈 것이고, 블로그와 유튜브는 따로 떼었습니다. 비율은 반올림해서 합이 100이 아닐 수 있습니다.</p>${t.per ? `<h3>AI마다 쇼핑 상품은 몇 개였나</h3><ul>${t.per.map((k) => `<li>${esc(k.name)} <span>근거 ${k.of}개 중 ${k.n}개</span></li>`).join('')}</ul>` : ''}<p class="from">${esc(noteOf(t))}</p><p class="from">${esc(weekLabel(f.week))}, ${link(f.slug, `GenRank.com의 "${f.topic}" 질문에 나온 인용 출처`)}</p></section>
 `;
 }
-// 찾아 둔 소재 한 줄. 자바스크립트가 없어도 소재 주소로 열린다
+// 질문이 한 줄에 들어가도록 글자 크기를 정할 때 쓰는 너비. 글자마다 실제 글꼴에서 잰 너비를 더한다
+export const wide = (t) => +([...`“${t}”`].reduce((n, c) => n + (c >= "가" && c <= "힣" ? .92 : c === " " ? .23 : /[A-Z]/.test(c) ? .8 : /[\w]/.test(c) ? .62 : .42), 0)).toFixed(1);
+// 소재 한 칸은 종이 한 장이다. 소재마다 색이 다르고, 자바스크립트가 없어도 소재 주소로 열린다
 export const lineOf = (x) => x.line || (x.from ? `${x.kind === 'lead' ? '가장 많이 꼽힌 답이 한 주 만에' : `${x.ai}의 답이 3주 만에`}: ${x.from} → ${x.to}` : x.title);
 const badge = (x, fresh) => (fresh ? ' <em>새 소재</em>' : '') + (x.week ? ` <small>${md(x.week)} 주</small>` : '') + (x.again ? ' <small class="again">전에 만든 소재, 새 이야기</small>' : '');
-export const topicHtml = (x, line, fresh) => `<li><a href="/q/${esc(x.slug)}" data-slug="${esc(x.slug)}"><strong>${esc(x.topic)}${badge(x, fresh)}</strong><span>${esc(line)}</span><b class="go">제작</b></a>${govHtml(line)}${originHtml(x.slug, `GenRank.com "${x.topic}" 질문`)}</li>`;
-// 첫 화면 맨 위의 소재 한 줄. 누르면 바로 카드가 된다
-export const nowHtml = (x, fresh) => `<div class="lead"><a href="/q/${esc(x.slug)}" data-slug="${esc(x.slug)}"><strong>${esc(x.topic)}${badge(x, fresh)}</strong><span>${esc(lineOf(x))}</span><b class="go">제작</b></a><div class="srcs">${govHtml(lineOf(x), false)}${originHtml(x.slug, '원본 질문')}</div></div>`;
+const tile = (x, line, fresh) => `<a href="/q/${esc(x.slug)}" data-slug="${esc(x.slug)}"><i class="ph" style="background-image:url(thumbs/${esc(x.slug)}.webp)"></i><strong>${esc(x.topic)}${badge(x, fresh)}</strong><span>${esc(line)}</span><b class="go">제작</b></a><div class="srcs">${govHtml(line)}${originHtml(x.slug, '원본 질문')}</div>`;
+export const topicHtml = (x, line, fresh) => `<li data-paper="${paperOf(x.slug)}">${tile(x, line, fresh)}</li>`;
+// 소재 줄 맨 앞의 소재. 누르면 바로 카드가 된다
+export const nowHtml = (x, fresh) => `<div class="lead" data-paper="${paperOf(x.slug)}">${tile(x, lineOf(x), fresh)}</div>`;
 export const topNow = (ch) => { const x = topicsOf(ch)[0]; return x ? nowHtml(x) : ''; };
 export const NEWS = 5;
-export function newsHtml(ch, max = NEWS) {
-  if (!topicsOf(ch).length) return '';
-  const next = new Date(Date.parse(ch.week) + 6048e5).toISOString().slice(0, 10);
-  return `<details class="fold" id="foldNews" open><summary><h2 id="h-news">찾아 둔 소재 <span id="newsN"></span></h2></summary>
-<p class="soft">${ch.prev ? `AI가 쇼핑 상품, 광고 글, 그 회사 홈페이지를 근거로 추천한 것부터 골라 둡니다. ${md(ch.week)} 주 소재가 찰 때까지 ${md(ch.prev.week)} 주 것도 함께 보여 드립니다.` : `매주 질문 ${ch.checked}개를 살펴, AI가 쇼핑 상품, 광고 글, 그 회사 홈페이지를 근거로 추천한 것부터 골라 둡니다.`}</p>
-<ul>${topicsOf(ch).slice(1, max).map((c) => topicHtml(c, lineOf(c))).join('')}</ul>
-<p class="next">${md(ch.week)} 주 소재입니다. 다음 소재는 <b>${md(next)} 일요일</b>에 나옵니다. <a href="sunday.ics" download>일요일 알림을 내 달력에 넣기</a></p></details>`;
+export const newsHtml = (ch, max = NEWS) => (topicsOf(ch).length ? `<ul>${topicsOf(ch).slice(1, max).map((c) => topicHtml(c, lineOf(c))).join('')}</ul>` : '');
+// 소재를 어떻게 고르고 언제 새로 나오는지. 소재 예약 칸에 적는다
+export function shelfHtml(ch) {
+  if (!topicsOf(ch).length) return ''; const next = new Date(Date.parse(ch.week) + 6048e5).toISOString().slice(0, 10);
+  return `<p class="soft">${ch.prev ? `AI가 쇼핑 상품, 광고 글, 그 회사 홈페이지를 근거로 추천한 것부터 골라 둡니다. ${md(ch.week)} 주 소재가 찰 때까지 ${md(ch.prev.week)} 주 것도 함께 보여 드립니다.` : `매주 질문 ${ch.checked}개를 살펴, AI가 쇼핑 상품, 광고 글, 그 회사 홈페이지를 근거로 추천한 것부터 골라 둡니다.`}</p>
+<p class="next">${md(ch.week)} 주 소재입니다. 다음 소재는 <b>${md(next)} 일요일</b>에 나옵니다. <a href="sunday.ics" download>일요일 알림을 내 달력에 넣기</a></p>`;
 }
 
 // f: computeFacts 결과, exact: 이름이 나뉜 브랜드까지 정확히 센 경우에만 횟수를 적는다

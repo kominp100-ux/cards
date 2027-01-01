@@ -6,3 +6,5 @@
   Cache-Control: public, max-age=604800
 /pictures/*.jpg
   Cache-Control: public, max-age=86400
+/thumbs/*.webp
+  Cache-Control: public, max-age=86400

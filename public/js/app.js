@@ -10,11 +10,13 @@ import { fromBackdrops } from './backdrop.js';
 import { allTemplates, putTemplate, removeTemplate, allEdits, putEdit, removeEdit } from './store.js';
 import { storyOf, sayOf, picsOf, SAY } from './story.js';
 import { startInbox, made, pack } from './inbox.js';
-import { readHtml, newsHtml, topNow, questionHtml, sourceHtml, hook, pageTitle } from './read.js';
+import { readHtml, newsHtml, shelfHtml, topNow, questionHtml, sourceHtml, hook, pageTitle } from './read.js';
 import { splitNames, cardNames } from './pick.js';
 import { attach } from './change.js';
 import { NOTICE } from './notice.js';
-import { move, stamp, slide, zoom, toast, bars } from './motion.js';
+import { move, stamp, slide, spread, zoom, toast, bars } from './motion.js';
+import { startBelt } from './belt.js';
+import { paperOf } from './paper.js';
 
 const $ = (id) => document.getElementById(id), KEY = 'cardnews:v1';
 const saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
@@ -99,8 +101,10 @@ function drawNow() {
 let opened = false;
 function address(f) { const p = !opened && location.pathname === '/' ? '/' : `/q/${f.slug}`; if (location.pathname !== p) history.replaceState(null, '', p); opened = true; inbox?.badge(); }
 const markNews = () => document.querySelectorAll('#news a[data-slug]').forEach((a) => (a.dataset.slug === facts[S.slug].slug ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
-const top = () => { $('cards').scrollTo({ left: 0 }); if (innerWidth < 960) document.querySelector('main').scrollIntoView({ behavior: 'smooth' }); };
+const top = () => { $('cards').scrollTo({ left: 0 }); const r = $('cards').getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) $('stage').scrollIntoView({ behavior: 'smooth' }); };
+const paper = () => paperOf(facts[S.slug]?.slug || S.slug); // 찾아 둔 이야기도 그 소재의 종이색을 쓴다
 let seenSlug; function sync() {
+  queueMicrotask(() => { if ($('stage').dataset.paper !== paper()) spread(paper(), false); }); // 소재가 바뀌었는데 종이를 안 바꾼 곳이 있어도 색은 늘 맞춘다
   const f = facts[S.slug], w = work(); markNews(); if (seenSlug !== S.slug) { seenSlug = S.slug; document.querySelectorAll('.steps .ok').forEach((e) => e.classList.remove('ok')); }
   { const all = [...document.querySelectorAll('#topics button')], on = all.find((b) => b.dataset.slug === S.slug); all.forEach((b, i) => { b.setAttribute('aria-checked', b === on); b.tabIndex = b === on || (!on && !i) ? 0 : -1; }); }
   $('question').innerHTML = questionHtml(f); $('src').innerHTML = sourceHtml(f); // 두 글 모두 read.js에서 특수문자를 바꿔 넣는다
@@ -131,7 +135,7 @@ function showShots() {
   }));
 }
 
-for (const q of questions) { const b = document.createElement('button'); b.type = 'button'; b.role = 'radio'; b.dataset.slug = q.slug; b.textContent = q.topic; b.onclick = () => { S.slug = q.slug; sync(); top(); slide($('cards')); }; $('topics').append(b); }
+for (const q of questions) { const b = document.createElement('button'); b.type = 'button'; b.role = 'radio'; b.dataset.slug = q.slug; b.textContent = q.topic; b.onclick = () => { S.slug = q.slug; sync(); top(); spread(paper()); }; $('topics').append(b); }
 function showTemplates() { move(() => [...$('templates').querySelectorAll('button')], (e) => e.dataset.id, () => $('templates').replaceChildren(...list().map((t) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.id = t.id; b.role = 'radio'; b.append(document.createElement('canvas'), t.name); b.onclick = () => { const d = Math.sign(list().indexOf(t) - list().indexOf(tpl())); S.tpl = t.id; keep(); sync(); $('cards').scrollTo({ left: 0 }); if (d) slide($('cards'), d); }; return b; }))); }
 if (!$('templates').querySelector('img')) showTemplates(); // 미리 그려 둔 그림이 있으면 진짜 카드와 함께 바꾼다
 
@@ -305,7 +309,8 @@ if (!later && $('cards').querySelector('img')) await Promise.race([work().got, n
 if (!later) { sync(); if (want.slug === '') wait(NOTICE.noTopic); } else wait(`"${want.topic}" 카드를 만드는 중입니다.`);
 
 // --- 찾아 둔 소재 ---
-if (!$('news').children.length) { $('news').innerHTML = newsHtml(changes); $('now').innerHTML = topNow(changes); }
+if (!$('news').children.length) { $('news').innerHTML = newsHtml(changes); $('now').innerHTML = topNow(changes); $('h-auto').insertAdjacentHTML('afterend', shelfHtml(changes)); }
+startBelt($('rail'), $('belt'), $('railPrev'), $('railNext'));
 inbox = await startInbox({
   add(item) { found[item.id] = item; facts[item.id] ??= factsOf(item.q); },
   drop(id) { if (S.slug === id) { S.slug = questions[0].slug; sync(); } delete found[id]; },
@@ -315,12 +320,12 @@ inbox = await startInbox({
   // 로컬 AI가 연결돼 있지 않으면 그림까지 있는 준비된 예시를 먼저 보여준다
   ready(slug, week, ask) { // ask면 있는지만 알려 준다. 준비된 예시가 이 소재의 주와 다르면 답변을 새로 받아야 제목과 내용이 맞는다
     if (ai.base || !questions.some((x) => x.slug === slug && (!week || x.week === week))) return false; if (ask) return true;
-    S.slug = slug; S.mode = 'example'; document.querySelector('[name=mode][value=example]').checked = true; sync(); top(); slide($('cards')); return true;
+    S.slug = slug; S.mode = 'example'; document.querySelector('[name=mode][value=example]').checked = true; sync(); top(); spread(paper()); return true;
   },
   // 제작: 고른 소재를 지금 템플릿에 끼워 넣고, 로컬 AI가 연결돼 있으면 문구와 그림까지 만든다
   make(id, look) { // look: 보여 주기만 한다. 로컬 AI를 스스로 돌리지 않는다
     if (S.busy) return say('지금 만드는 카드가 끝나면 다시 눌러 주세요.', true, null);
-    S.slug = id; sync(); top(); slide($('cards'));
+    S.slug = id; sync(); top(); spread(paper());
     if (made(found[id].work)) return say('전에 만든 카드입니다. 다시 만들 수도 있습니다.');
     if (ai.base && !look) return $('both').click();
     if (remote) return say(remote.pc ? '준비된 그림을 넣었습니다. 아래 버튼을 누르면 PC의 AI로 새로 만듭니다.' : '준비된 그림을 넣었습니다. PC와 이어지면 새로 만들 수 있습니다.');

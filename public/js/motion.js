@@ -38,9 +38,9 @@ export function bars(box) {
 // 고른 것 표시(도장)가 새로 고른 것으로 미끄러진다
 export function stamp(box) {
   const on = box.querySelector('[aria-checked=true]'); let s = box.querySelector('.stamp'); if (!on || !on.offsetWidth) return void s?.remove();
-  const to = `${on.offsetLeft + on.offsetWidth - 40}px ${on.offsetTop - 10}px`; if (s?.style.translate === to) return;
+  const pic = on.firstElementChild, to = `${on.offsetLeft + (on.offsetWidth - pic.offsetWidth) / 2 - 4}px ${on.offsetTop - 4}px`; if (s?.style.translate === to) return;
   if (!s) { s = document.createElement('i'); s.className = 'stamp'; s.ariaHidden = 'true'; s.style.translate = to; box.append(s); return; } // 처음에는 제자리에 찍혀 있다
-  s.style.translate = to; play(s, [{ scale: 1 }, { scale: 1.25, offset: .45 }, { scale: 1 }], { duration: 420, easing: 'ease' });
+  s.style.translate = to; play(s, [{ scale: 1 }, { scale: 1.06, offset: .45 }, { scale: 1 }], { duration: 420, easing: 'ease' });
 }
 
 // 다음 것은 오른쪽에서, 이전 것은 왼쪽에서 들어온다
@@ -54,7 +54,7 @@ export function glide(el, a) {
 
 // 화면이 누른 버튼 자리에서 커지며 열리고, 닫으면 그 자리로 돌아간다. 여는 도중에 닫으면 거기서 바로 되돌아간다
 export function grow(box, from) {
-  const cut = () => { const r = from?.isConnected && from.getBoundingClientRect(); return r?.width ? `inset(${Math.max(0, r.top)}px ${Math.max(0, innerWidth - r.right)}px ${Math.max(0, innerHeight - r.bottom)}px ${Math.max(0, r.left)}px round 6px)` : 'inset(48% round 6px)'; };
+  const cut = () => { const r = from?.isConnected && from.getBoundingClientRect(); return r?.width ? `inset(${Math.max(0, r.top)}px ${Math.max(0, innerWidth - r.right)}px ${Math.max(0, innerHeight - r.bottom)}px ${Math.max(0, r.left)}px round 14px)` : 'inset(48% round 6px)'; };
   let run = play(box, [{ clipPath: cut() }, { clipPath: 'inset(0px round 0px)' }], { duration: 420, fill: 'both' });
   return (end) => {
     if (!run) return end(); const back = () => { run.cancel(); end(); };
@@ -82,24 +82,24 @@ export function zoom(box) {
   box.addEventListener('keydown', (e) => { if (e.target.matches('figure') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.target.click(); } });
 }
 
-// 줄을 끌어 옮기면 다른 줄이 미리 비켜 준다. 손잡이에서 위아래 화살표를 눌러도 옮겨진다
-export function sortable(ul, drop) {
-  const send = (rows, i, to) => { const l = [...rows], [x] = l.splice(i, 1); l.splice(to, 0, x); drop(l); };
-  ul.addEventListener('pointerdown', (e) => {
-    const h = e.target.closest('.grab'); if (!h || e.button) return; e.preventDefault(); h.focus({ preventScroll: true });
-    const li = h.closest('li'), rows = [...ul.children].filter((x) => !x.matches('.ghost')), i = rows.indexOf(li), at = rows.map((r) => ({ y: r.offsetTop + r.offsetHeight / 2, h: r.offsetHeight })), y0 = e.pageY; let to = i;
-    h.setPointerCapture(e.pointerId); ul.classList.add('sorting'); li.classList.add('held');
-    const go = (m) => {
-      const dy = m.pageY - y0, y = at[i].y + dy, half = at[i].h / 2; to = i; for (let k = i + 1; k < rows.length && y + half > at[k].y; k++) to = k; for (let k = i - 1; k >= 0 && y - half < at[k].y; k--) to = k; // 끄는 줄의 앞쪽 끝이 다른 줄의 가운데에 닿으면 비켜 준다
-      rows.forEach((r, k) => { r.style.transform = k === i ? `translateY(${dy}px) scale(1.02)` : k > i && k <= to ? `translateY(${-at[i].h}px)` : k < i && k >= to ? `translateY(${at[i].h}px)` : ''; });
-    };
-    const stop = (u) => { h.removeEventListener('pointermove', go); h.removeEventListener('pointerup', stop); h.removeEventListener('pointercancel', stop); ul.classList.remove('sorting'); send(rows, i, u.type === 'pointerup' ? to : i); };
-    h.addEventListener('pointermove', go); h.addEventListener('pointerup', stop); h.addEventListener('pointercancel', stop);
-  });
-  ul.addEventListener('keydown', (e) => {
-    const h = e.target.closest('.grab'), d = { ArrowUp: -1, ArrowDown: 1 }[e.key]; if (!h || !d) return; e.preventDefault();
-    const rows = [...ul.children].filter((x) => !x.matches('.ghost')), i = rows.indexOf(h.closest('li')), to = i + d; if (to < 0 || to >= rows.length) return; send(rows, i, to); ul.children[to]?.querySelector('.grab')?.focus();
-  });
+
+// 누른 소재의 종이가 커지며 화면을 덮고, 그 위에 카드가 한 장씩 일어선다. 색은 바로 바꿔 두고 움직임만 뒤따르므로, 도중에 또 눌러도 어긋나지 않는다
+const GROW = 520, EASE = 'cubic-bezier(.65,0,.2,1)'; let spot, going = [];
+globalThis.document?.addEventListener('click', (e) => { const li = e.target.closest?.('#rail a[data-slug]')?.parentElement, s = li && document.getElementById('stage').getBoundingClientRect(), r = li?.getBoundingClientRect(); spot = li && { l: r.left - s.left, r: s.right - r.right, t: r.top - s.top }; }, true);
+export function spread(paper, show = true) {
+  const stage = document.getElementById('stage'), cards = document.getElementById('cards'), rail = document.getElementById('rail'), names = ['--paper', '--ink', '--mid'], look = () => { const c = getComputedStyle(stage); return Object.fromEntries(names.map((n) => [n, c.getPropertyValue(n)])); };
+  going.forEach((a) => a?.cancel()); stage.querySelectorAll('#sheet,.was').forEach((e) => e.remove()); const old = look(), from = spot; spot = null;
+  document.querySelectorAll('#stage,.stagebox').forEach((e) => (e.dataset.paper = paper)); const now = look(); document.querySelector('meta[name=theme-color]').content = now['--paper'].trim(); if (!show || calm.matches) return;
+  // 전에 보던 카드는 종이에 덮일 때까지 그 자리에 둔다
+  const box = cards.getBoundingClientRect(), s = stage.getBoundingClientRect(), was = document.createElement('div'), figs = [...cards.children].slice(0, 5); was.className = 'was'; was.ariaHidden = 'true'; was.style.cssText = `left:${box.left - s.left}px;top:${box.top - s.top}px;width:${box.width}px;height:${box.height}px`;
+  for (const f of figs) { const pic = f.firstElementChild, r = f.getBoundingClientRect(); if (!pic || r.left > box.right || r.right < box.left) continue; const c = document.createElement('canvas'); c.width = Math.round(r.width * 1.5); c.height = Math.round(r.height * 1.5); c.style.cssText = `left:${r.left - box.left}px;top:${r.top - box.top}px;width:${r.width}px;height:${r.height}px`; try { c.getContext('2d').drawImage(pic, 0, 0, c.width, c.height); was.append(c); } catch { /* 아직 그림이 없으면 남길 것도 없다 */ } }
+  const sheet = document.createElement('i'), low = s.bottom - rail.getBoundingClientRect().top, a = from || { l: s.width * .4, r: s.width * .4, t: s.height - low }; sheet.id = 'sheet'; sheet.ariaHidden = 'true'; sheet.dataset.paper = paper; stage.append(was, sheet);
+  const cut = (t, r, b, l) => `inset(${t}px ${r}px ${b}px ${l}px)`, grow = play(sheet, [{ clipPath: cut(Math.max(0, a.t), Math.max(0, a.r), low, Math.max(0, a.l)) }, { clipPath: cut(0, 0, low, 0) }], { duration: GROW, easing: EASE, fill: 'forwards' });
+  const hold = play(stage, [old, { ...now, '--paper': old['--paper'] }], { duration: GROW, easing: 'linear' }), done = () => { sheet.remove(); was.remove(); }; grow.onfinish = grow.oncancel = done;
+  const words = ['question', 'src'].map((id) => play(document.getElementById(id), [{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: GROW * .8, fill: 'backwards', easing: 'ease-out' }));
+  // 누워 있던 카드가 아래쪽을 딛고 일어선다
+  going = [grow, hold, ...words, ...figs.map((f, i) => play(f, [{ opacity: 0, transform: 'perspective(1100px) rotateX(-86deg)' }, { opacity: 1, offset: .12 }, { opacity: 1, transform: 'perspective(1100px) rotateX(9deg)', offset: .62, easing: 'ease-in-out' }, { opacity: 1, transform: 'perspective(1100px) rotateX(-3deg)', offset: .82, easing: 'ease-in-out' }, { opacity: 1, transform: 'none' }], { duration: 760, delay: GROW - 110 + i * 80, easing: 'cubic-bezier(.3,.6,.4,1)', fill: 'backwards' }))];
+  const mine = going; mine.forEach((a) => a?.pause()); requestAnimationFrame(() => requestAnimationFrame(() => { if (mine === going) mine.forEach((a) => a?.play()); })); // 카드 다섯 장을 다 그린 다음 화면부터 움직여야 느린 폰에서도 끊기지 않는다
 }
 
 // 가로로 놓인 장을 끌어 순서를 바꾼다. 손가락으로는 잠깐 누르고 있으면 들린다(그냥 밀면 목록이 넘어간다)
@@ -131,7 +131,7 @@ export function toast(text, undo) {
   let t = document.getElementById('toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.role = 'status'; t.addEventListener('focusin', () => clearTimeout(gone)); t.addEventListener('focusout', () => { clearTimeout(gone); gone = setTimeout(hush, 6000); }); }
   const host = document.querySelector('dialog[open]') || document.body; if (t.parentNode !== host) host.append(t); // 편집기가 열려 있으면 그 안에 띄워야 보이고 눌린다
   const b = document.createElement('button'), s = document.createElement('span'), wait = () => { clearTimeout(gone); gone = setTimeout(hush, 6000); };
-  s.textContent = text; b.type = 'button'; b.textContent = '되돌리기'; b.onclick = () => { hush(); undo(); }; t.replaceChildren(s, b); t.onpointerenter = () => clearTimeout(gone); t.onpointerleave = wait; void t.offsetWidth; t.classList.add('on'); wait();
+  s.textContent = text; b.type = 'button'; b.textContent = '되돌리기'; b.onclick = () => { hush(); undo(); }; t.replaceChildren(s, b); t.onpointerenter = () => clearTimeout(gone); t.onpointerleave = wait; void t.offsetWidth; const r = document.getElementById('shelf')?.getBoundingClientRect(); t.style.bottom = host === document.body && r && r.top > 160 && r.top < innerHeight && r.bottom > innerHeight - 90 ? `${innerHeight - r.top + 8}px` : ''; t.classList.add('on'); wait(); // 소재 줄의 버튼을 가리지 않게 그 위에 띄운다
 }
 
 // 누르면 버튼이 줄었다가 튕기며 돌아온다. 톡 치는 짧은 터치도 눌린 것이 보이게 잠깐은 눌린 채로 둔다. 화면을 밀려고 댄 손가락에는 반응하지 않는다
@@ -170,7 +170,7 @@ export function fold(d, open) {
 globalThis.document?.addEventListener('click', (e) => { const s = e.target.closest?.('summary'), d = s?.parentElement; if (calm.matches || e.defaultPrevented || d?.tagName !== 'DETAILS') return; e.preventDefault(); fold(d, folds.has(d) ? !folds.get(d).open : !d.open); });
 
 // 마우스를 쓸 때만: 큰 버튼은 마우스 쪽으로 살짝 끌려오고, 마우스를 올린 자리는 은은하게 밝아진다
-const PULL = '#now .go,#news .go,#save,#both,#connect,#pcMake,#addTime,#edSave', GLOW = 'button,.btn,.file,.go,#now a[data-slug],#news li,#more li', NEAR = 22; let pulled = new Set(), ask;
+const PULL = '#now .go,#news .go,#save,#both,#connect,#pcMake,#addTime,#edSave', GLOW = 'button,.btn,.file,.go', NEAR = 22; let pulled = new Set(), ask;
 addEventListener('pointermove', (e) => {
   if (!mouse.matches || calm.matches || e.pointerType !== 'mouse' || ask) return;
   ask = requestAnimationFrame(() => {

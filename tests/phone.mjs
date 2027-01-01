@@ -64,13 +64,13 @@ async function sizes() {
   const p = await open(390, 844); const rows = [];
   await p.go('/'); check('첫 화면의 카드가 그려짐', await p.until(DRAWN)); await sleep(800);
   const at = await p.run(`const q = (s) => { const b = document.querySelector(s)?.getBoundingClientRect(); return b ? [Math.round(b.top), Math.round(b.bottom), Math.round(b.width) + '×' + Math.round(b.height)] : null; };
-    return { '사이트 이름': q('h1'), '만들 소재 한 줄': q('#now'), '"제작"': q('#now .go'), '템플릿 네 개': q('#templates'), '첫 카드': q('#cards figure'), '"카드 5장 저장"': q('#save') };`);
+    return { '사이트 이름': q('h1'), '찾아 둔 소재 줄': q('#rail'), '"제작"': q('#now .go'), '템플릿 네 개': q('#strip'), '첫 카드': q('#cards figure'), '"카드 5장 저장"': q('#save') };`);
   console.log('\n| 390×844 첫 화면 | 위 | 아래 | 크기 |\n|---|---|---|---|'); for (const [k, v] of Object.entries(at)) if (v?.[1]) console.log(`| ${k} | ${v.join(' | ')} |`);
   check('첫 카드가 스크롤 없이 다 보임', at['첫 카드'][1] <= 844, `${at['첫 카드'][1]}px`);
   rows.push(['첫 화면', await p.run(`const root = document.body;${MEASURE}`)]);
   await p.run("for (const d of document.querySelectorAll('details')) if (!d.open) d.querySelector('summary').click();"); await sleep(1500);
   rows.push(['접힌 칸을 모두 폈을 때', await p.run(`const root = document.body;${MEASURE}`)]);
-  await p.run("[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '디자인 고치기').click()"); check('"디자인 고치기"가 열림', await p.until("document.querySelector('#editor').open", 8)); await sleep(1500);
+  await p.run("document.querySelector('#tplCopy').click()"); check('"디자인 고치기"가 열림', await p.until("document.querySelector('#editor').open", 8)); await sleep(1500);
   rows.push(['디자인 고치기', await p.run(`const root = document.querySelector('#editor');${MEASURE}`)]);
   console.log('\n| 화면 | 옆으로 넘침 | 가장 작은 글자 | 가장 낮은 글자 대비 | 가장 낮은 버튼 | 가장 낮은 글 속 링크 | 길이 |\n|---|---|---|---|---|---|---|');
   for (const [k, m] of rows) console.log(`| ${k} | ${m.side}px | ${m.small[0]}px (${m.small[1]}) | ${m.faint[0]}:1 (${m.faint[1]}) | ${m.low[0]}px (${m.low[1]}) | ${m.link[0] < 999 ? `${m.link[0]}px (${m.link[1]})` : '없음'} | ${m.tall}px |`);
