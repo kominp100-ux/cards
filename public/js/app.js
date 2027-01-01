@@ -24,7 +24,7 @@ const S = { slug: null, mode: 'example', tpl: saved.tpl || 'ballot', accents: sa
 // PC의 QR을 찍은 폰이면 remote가 있고, PC에 대신 시킨다
 const pair = paired(), remote = pair.token ? new RemoteAI(pair.token, (s) => pcShow(s)) : null, ai = remote || new LocalAI(); let inbox = null;
 // 폰에는 로컬 AI가 없다. 연결하기 대신 PC의 QR을 찍게 한다
-const phone = !remote && !!(navigator.userAgentData?.mobile || /Android|iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1)); $('offline').hidden = phone; $('onPhone').hidden = !phone;
+const phone = !remote && !!(navigator.userAgentData?.mobile || /Android|iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1)); $('offline').hidden = phone || !!remote; $('onPhone').hidden = !phone;
 addEventListener('hashchange', () => { if (/^#pc=/.test(location.hash)) location.reload(); });
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify({ tpl: S.tpl, accents: S.accents, account: S.account })); } catch { /* 저장 못 해도 동작은 한다 */ } };
 
@@ -285,6 +285,8 @@ $('read').addEventListener('click', (e) => { const d = e.target.closest('summary
 
 // --- 저장, 복사 ---
 const done = (m, ms = 4000) => { $('done').textContent = m; setTimeout(() => { if ($('done').textContent === m) $('done').textContent = ''; }, ms); };
+// 인스타그램은 여러 장을 고르면 정사각형으로 잡아 위아래를 자른다. 사이트가 바꿀 수 없어서 올리기 바로 전에 알린다
+const CROP = '인스타그램에서 사진을 고른 뒤 "비율"을 누르고 "세로 방향"을 골라 주세요. 정사각형으로 두면 위아래가 잘립니다.';
 const tick = (id) => $(id).closest('li').classList.add('ok'); // 번호가 ✓로 바뀐다. 소재를 바꾸면 번호로 돌아온다
 // 하나만 고르는 목록은 화살표로 옮긴다. Tab은 고른 것에만 멈춘다
 for (const id of ['templates', 'topics']) $(id).addEventListener('keydown', (e) => {
@@ -295,14 +297,15 @@ $('skip').onclick = (e) => { e.preventDefault(); $('cards').focus(); };
 $('save').onclick = async () => {
   await need(); drawNow();
   const files = await Promise.all([...document.querySelectorAll('#cards canvas')].map((c, i) => new Promise((ok) => c.toBlob((b) => ok(new File([b], `${facts[S.slug].topic}-${i + 1}.png`, { type: 'image/png' })), 'image/png'))));
-  if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files })) { try { await navigator.share({ files }); tick('save'); return done('저장했습니다'); } catch (e) { if (e.name === 'AbortError') return; } }
+  if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files })) { try { await navigator.share({ files }); tick('save'); return done(`저장했습니다. ${CROP}`, 6e4); } catch (e) { if (e.name === 'AbortError') return; } }
   for (const f of files) { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 12e4); await new Promise((r) => setTimeout(r, 250)); }
   // 처음 여러 장을 받으면 브라우저가 허용할지 묻고, 허용하기 전에는 첫 장만 저장된다. 사이트는 그 결과를 알 수 없다
   tick('save'); done(files.length > 1 ? `카드 ${files.length}장을 내려받습니다. 브라우저가 물으면 허용을 눌러 주세요. 1장만 저장됐다면 허용한 뒤 다시 눌러 주세요.` : '카드 1장을 저장했습니다', 15000);
 };
+$('insta').onclick = () => done(CROP, 6e4);
 $('caption').onclick = async () => {
   const t = caption(facts[S.slug], work().title, weekLabel(facts[S.slug].week), !!work().img);
-  try { await navigator.clipboard.writeText(t); tick('caption'); done('게시글 문구를 복사했습니다'); } catch { done('복사하지 못했습니다. 브라우저의 클립보드 권한을 확인해 주세요'); }
+  try { await navigator.clipboard.writeText(t); tick('caption'); done(`게시글 문구를 복사했습니다. ${CROP}`, 6e4); } catch { done('복사하지 못했습니다. 브라우저의 클립보드 권한을 확인해 주세요'); }
 };
 
 S.slug = (questions.find((q) => q.slug === want.slug) || questions[0]).slug; await ready();
